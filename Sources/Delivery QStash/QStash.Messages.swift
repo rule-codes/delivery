@@ -1,0 +1,60 @@
+import Byte
+public import Delivery
+import HTTP
+import IETF_RFC_9110
+public import QStash
+public import Time
+
+extension QStash.Messages {
+    public init(over messages: Delivery.Messages, now: @escaping @Sendable () -> Time.Instant) {
+        self.init(
+            publish: { input throws(QStash.Failure) in
+                if let name = QStash.Unserved.first(in: input.options) {
+                    throw .refused(QStash.Error(error: "\(name) is not served"), .badRequest)
+                }
+                let destination: Delivery.Destination
+                do throws(Delivery.Destination.Refusal) {
+                    destination = try Delivery.Destination(input.destination.description)
+                } catch {
+                    throw .refused(QStash.Error(error: "the destination is not a public http or https address"), .badRequest)
+                }
+                let type = input.type.map { [Delivery.Header(name: "Content-Type", value: $0.description)] } ?? []
+                let forward = input.forward.map { Delivery.Header(name: $0.name.description, value: $0.value.text) }
+                let due =
+                    input.notBefore.map { Time.Instant(secondsSinceUnixEpoch: Swift.Int64($0.seconds)) }
+                    ?? input.delay.map { now() + .seconds($0.seconds) }
+                let draft = Delivery.Message.Draft(
+                    destination: destination,
+                    method: Delivery.Method(rawValue: (input.method ?? .post).description) ?? .post,
+                    headers: type + forward,
+                    body: input.body,
+                    due: due,
+                    limit: (input.retries?.count ?? 3) + 1
+                )
+                do throws(Delivery.Refusal) {
+                    return QStash.Published(messageId: .init(rawValue: try await messages.publish(draft: draft).id.text))
+                } catch {
+                    throw QStash.Failure(error)
+                }
+            },
+            get: { input throws(QStash.Failure) in
+                let detail: Delivery.Message.Detail
+                do throws(Delivery.Refusal) {
+                    detail = try await messages.message(id: .init(input.id.description))
+                } catch {
+                    throw QStash.Failure(error)
+                }
+                guard case .waiting = detail.standing else { throw QStash.Failure(.notFound) }
+                return QStash.Message(detail.message)
+            },
+            cancel: { input throws(QStash.Failure) in
+                do throws(Delivery.Refusal) {
+                    _ = try await messages.cancel(id: .init(input.id.description))
+                } catch {
+                    throw QStash.Failure(error)
+                }
+                return QStash.Cancelled()
+            }
+        )
+    }
+}

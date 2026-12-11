@@ -20,7 +20,17 @@ Time is an input: every implementation takes `now`. The name of a new message is
 | `Delivery.Queue` | what the store must do | lease due messages, keep an attempt |
 | `Delivery.Sender` | what an adapter must do | send one message once. Whoever composes it decides how a message is signed. |
 
-`Delivery Store` answers `Messages` and `Queue` over any ISO 9075 database. `Delivery Dispatch` answers `Dispatch` over a queue and a sender. `Delivery HTTP Client` answers `Sender` over the public client of http-client: it resolves the destination's name, sends to no address that is not globally reachable, follows no redirect, and adds the headers its `signing` function gives for the attempt. A status is the outcome; a refused address, a header that is no HTTP field and a failed exchange are all `unreachable`. No target runs a loop: a host calls `pass` on its own clock.
+`Delivery Store` answers `Messages` and `Queue` over any ISO 9075 database. `Delivery Dispatch` answers `Dispatch` over a queue and a sender. `Delivery HTTP Client` answers `Sender` over the public client of http-client: it resolves the destination's name, sends to no address that is not globally reachable, follows no redirect, and adds the headers its `signing` function gives for the attempt. A status is the outcome; a refused address, a header that is no HTTP field and a failed exchange are all `unreachable`. `Delivery QStash` answers the QStash API of Upstash, as the package qstash declares it, over `Messages`: `QStash.API(over: messages, now:)`. A host that mounts it gives `HTTP.answer(request, with: api)` each request of one owner.
+
+## QStash over Delivery
+
+- A publish becomes one message. The method is POST unless `Upstash-Method` says otherwise. The attempts are `Upstash-Retries` plus one, and three retries when the field is absent. `Upstash-Not-Before` is the due moment; without it, `Upstash-Delay` after now; without both, now. `Content-Type` and every `Upstash-Forward-` field are the message's headers.
+- A publish that asks for a feature that is not served is answered with 400 and the field's name, and nothing is kept: a callback or a failure callback and their options, a deduplication id, content-based deduplication, a retry-delay expression, a timeout, flow control, a label, redacted fields, a schedule. Any other `Upstash-` field, such as the SDK's telemetry, is read and not used.
+- A destination that is not a public http or https address is answered with 400. A URL group is such a destination.
+- `get` gives a message that waits, with QStash's member names and its moments in milliseconds. A message that was delivered, failed or cancelled is 404, as QStash removes a message that is done. `cancel` gives `{"cancelled": 1}`, and 404 for a message that is done or not there.
+- Who asks is not read here. The host reads the bearer token and builds `Messages` for that owner.
+
+No target runs a loop: a host calls `pass` on its own clock.
 
 ## Limits
 
@@ -29,7 +39,8 @@ Time is an input: every implementation takes `now`. The name of a new message is
 - A pass stops at the first attempt it cannot keep. The other messages it holds wait until their hold ends.
 - The sender checks the addresses a name resolves to, and the transport then resolves the name again to connect. A name whose answer changes between the two is not caught.
 - A header is checked only when it is sent. A message with a header that is no HTTP field is accepted and then fails every attempt.
-- There are no schedules and no signing keys yet.
+- There are no schedules and no signing keys yet: a delivery carries no `Upstash-Signature`, and `GET /v2/keys` is 404.
+- The QStash answer has not been run against the SDK of Upstash itself. Its tests send requests written as that SDK's source prints them.
 
 ```bash
 swift test

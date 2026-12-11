@@ -18,6 +18,7 @@ let package = Package(
         .library(name: "Delivery Store", targets: ["Delivery Store"]),
         .library(name: "Delivery Dispatch", targets: ["Delivery Dispatch"]),
         .library(name: "Delivery HTTP Client", targets: ["Delivery HTTP Client"]),
+        .library(name: "Delivery QStash", targets: ["Delivery QStash"]),
         .library(name: "Delivery Test Support", targets: ["Delivery Test Support"]),
     ],
     dependencies: [
@@ -29,7 +30,8 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-6890", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
-        .package(url: "https://github.com/rule-codes/http-router", branch: "main"),
+        .package(url: "https://github.com/rule-codes/http-router", branch: "main", traits: ["Interface", "JSON"]),
+        .package(url: "https://github.com/rule-codes/qstash", branch: "main"),
         .package(url: "https://github.com/rule-codes/http-client", branch: "main", traits: ["Public"]),
         .package(url: "https://github.com/rule-codes/ip-address", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-1035", branch: "main"),
@@ -117,6 +119,37 @@ let package = Package(
                 .product(name: "IP Address", package: "ip-address"),
                 .product(name: "IETF RFC 1035", package: "ietf-rfc-1035"),
                 .product(name: "Domain Name System", package: "domain-name-system"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Time", package: "time"),
+            ]
+        ),
+        .target(
+            name: "Delivery QStash",
+            dependencies: [
+                .target(name: "Delivery"),
+                .product(name: "QStash", package: "qstash"),
+                .product(name: "HTTP", package: "http-router"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
+                .product(name: "IETF RFC 4648", package: "ietf-rfc-4648"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Time", package: "time"),
+            ]
+        ),
+        .testTarget(
+            name: "Delivery QStash Tests",
+            dependencies: [
+                .target(name: "Delivery"),
+                .target(name: "Delivery Store"),
+                .target(name: "Delivery QStash"),
+                .product(name: "QStash", package: "qstash"),
+                .product(name: "QStash Test Support", package: "qstash"),
+                .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
+                .product(name: "HTTP", package: "http-router"),
+                .product(name: "HTTP Router", package: "http-router"),
+                .product(name: "HTTP Router Interface", package: "http-router"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "SQLite", package: "sqlite"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "Time", package: "time"),
             ]

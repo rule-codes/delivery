@@ -1,0 +1,130 @@
+import Byte
+import Delivery
+import Delivery_QStash
+import Delivery_Store
+import HTTP
+import HTTP_Router
+import HTTP_Router_Interface
+import IETF_RFC_3986
+import IETF_RFC_9110
+import QStash
+import QStash_Test_Support
+import SQLite
+import Testing
+import Time
+
+@Suite(.timeLimit(.minutes(1))) struct `QStash.API Tests` {
+    static func bytes(_ text: Swift.String) -> [Byte] { Swift.Array(text.utf8).map { Byte(bitPattern: $0) } }
+
+    static func field(_ name: Swift.String, _ value: Swift.String) -> HTTP.Field {
+        HTTP.Field(name: .init(unchecked: name), value: .init(unchecked: value))
+    }
+
+    static func publish(_ target: Swift.String, _ fields: [(Swift.String, Swift.String)] = [], body: Swift.String = "{}") throws -> HTTP.Router.Request {
+        var request = HTTP.Router.Request(method: .post, target: try HTTP.Target(target), content: bytes(body))
+        request.headers.append(field("Authorization", "Bearer token"))
+        request.headers.append(field("Upstash-Method", "POST"))
+        request.headers.append(field("Upstash-Telemetry-Sdk", "upstash-qstash-js@2"))
+        for (name, value) in fields {
+            request.headers.append(field(name, value))
+        }
+        return request
+    }
+
+    static func service(owner: Swift.String = "a", on database: SQLite.Database) -> (Delivery.Messages, @Sendable (HTTP.Router.Request) async -> HTTP.Router.Response) {
+        let now: @Sendable () -> Time.Instant = { .init(secondsSinceUnixEpoch: 1000) }
+        let messages = Delivery.Messages(database, owner: .init(owner), now: now, name: { .init("msg_1") })
+        return (messages, QStash.API.served(QStash.API(over: messages, now: now)))
+    }
+
+    static func database() async throws -> SQLite.Database {
+        let database = try SQLite.Database()
+        try await Delivery.Store(database).install()
+        return database
+    }
+
+    @Test func `a publish as the SDK prints it becomes one message, with QStash's defaults`() async throws {
+        let (messages, serve) = Self.service(on: try await Self.database())
+        let response = await serve(
+            try Self.publish(
+                "/v2/publish/https://example.com/hook?a=b",
+                [("Content-Type", "application/json"), ("Upstash-Forward-X-Customer", "c1"), ("Upstash-Delay", "1m")],
+                body: #"{"hello":"world"}"#
+            )
+        )
+        #expect(response.status == .ok)
+        #expect(response.content == Self.bytes(#"{"messageId":"msg_1"}"#))
+        let message = try await messages.message(id: .init("msg_1")).message
+        #expect(message.destination.uri.value == "https://example.com/hook?a=b")
+        #expect(message.method == .post)
+        #expect(message.limit == 4)
+        #expect(message.due == Time.Instant(secondsSinceUnixEpoch: 1060))
+        #expect(message.headers == [.init(name: "Content-Type", value: "application/json"), .init(name: "X-Customer", value: "c1")])
+        #expect(message.body == Self.bytes(#"{"hello":"world"}"#))
+    }
+
+    @Test func `not-before wins over a delay, and retries are attempts less one`() async throws {
+        let (messages, serve) = Self.service(on: try await Self.database())
+        let response = await serve(
+            try Self.publish("/v2/publish/https://example.com/hook", [("Upstash-Delay", "1m"), ("Upstash-Not-Before", "5000"), ("Upstash-Retries", "0")])
+        )
+        #expect(response.status == .ok)
+        let message = try await messages.message(id: .init("msg_1")).message
+        #expect(message.due == Time.Instant(secondsSinceUnixEpoch: 5000))
+        #expect(message.limit == 1)
+    }
+
+    @Test func `a feature that is not served is refused by name, and nothing is kept`() async throws {
+        let (messages, serve) = Self.service(on: try await Self.database())
+        for (name, value) in [("Upstash-Callback", "https://example.com/done"), ("Upstash-Deduplication-Id", "d1"), ("Upstash-Failure-Callback-Retries", "1")] {
+            let response = await serve(try Self.publish("/v2/publish/https://example.com/hook", [(name, value)]))
+            #expect(response.status == .badRequest)
+            #expect(response.content == Self.bytes(#"{"error":"\#(name) is not served"}"#))
+        }
+        await #expect(throws: Delivery.Refusal.notFound) { try await messages.message(id: .init("msg_1")) }
+    }
+
+    @Test func `a destination that is no public address is refused`() async throws {
+        let (_, serve) = Self.service(on: try await Self.database())
+        for target in ["/v2/publish/my-url-group", "/v2/publish/http://127.0.0.1/hook", "/v2/publish/http://localhost/hook"] {
+            #expect(await serve(try Self.publish(target)).status == .badRequest)
+        }
+    }
+
+    @Test func `a waiting message is read as QStash gives it, and a cancelled one is not found`() async throws {
+        let (_, serve) = Self.service(on: try await Self.database())
+        _ = await serve(try Self.publish("/v2/publish/https://example.com/hook", [("Upstash-Forward-X-Customer", "c1"), ("Upstash-Retries", "2")]))
+        let client = QStash.API(sending: serve)
+        let message = try await client.messages.get(id: "msg_1")
+        #expect(
+            message
+                == QStash.Message(
+                    messageId: "msg_1",
+                    url: "https://example.com/hook",
+                    method: "POST",
+                    header: ["X-Customer": ["c1"]],
+                    body: "{}",
+                    maxRetries: 2,
+                    notBefore: 1_000_000,
+                    createdAt: 1_000_000
+                )
+        )
+        #expect(try await client.messages.cancel(id: "msg_1") == QStash.Cancelled(cancelled: 1))
+        await #expect(throws: QStash.Failure.refused(QStash.Error(error: "message not found"), .notFound)) {
+            try await client.messages.get(id: "msg_1")
+        }
+        await #expect(throws: QStash.Failure.refused(QStash.Error(error: "message not found"), .notFound)) {
+            try await client.messages.cancel(id: "msg_9")
+        }
+    }
+
+    @Test func `one owner does not read another owner's message`() async throws {
+        let database = try await Self.database()
+        let (_, serve) = Self.service(owner: "a", on: database)
+        _ = await serve(try Self.publish("/v2/publish/https://example.com/hook"))
+        let (_, other) = Self.service(owner: "b", on: database)
+        await #expect(throws: QStash.Failure.refused(QStash.Error(error: "message not found"), .notFound)) {
+            try await QStash.API(sending: other).messages.get(id: "msg_1")
+        }
+    }
+}
