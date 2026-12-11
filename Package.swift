@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "Delivery Schema", targets: ["Delivery Schema"]),
         .library(name: "Delivery Store", targets: ["Delivery Store"]),
         .library(name: "Delivery Dispatch", targets: ["Delivery Dispatch"]),
+        .library(name: "Delivery HTTP Client", targets: ["Delivery HTTP Client"]),
         .library(name: "Delivery Test Support", targets: ["Delivery Test Support"]),
     ],
     dependencies: [
@@ -27,6 +28,12 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ietf-rfc-4007", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-6890", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
+        .package(url: "https://github.com/rule-codes/http-router", branch: "main"),
+        .package(url: "https://github.com/rule-codes/http-client", branch: "main", traits: ["Public"]),
+        .package(url: "https://github.com/rule-codes/ip-address", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-1035", branch: "main"),
+        .package(url: "https://github.com/rule-codes/domain-name-system", branch: "main"),
         .package(url: "https://github.com/rule-codes/sql", branch: "main"),
         .package(url: "https://github.com/rule-codes/iso-9075", branch: "main"),
         .package(url: "https://github.com/rule-codes/sqlite", branch: "main"),
@@ -83,6 +90,35 @@ let package = Package(
             name: "Delivery Dispatch",
             dependencies: [
                 .target(name: "Delivery")
+            ]
+        ),
+        .target(
+            name: "Delivery HTTP Client",
+            dependencies: [
+                .target(name: "Delivery"),
+                .product(name: "HTTP", package: "http-router"),
+                .product(name: "HTTP Client", package: "http-client"),
+                .product(name: "HTTP Client Public", package: "http-client"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
+                .product(name: "Byte", package: "byte"),
+            ]
+        ),
+        .testTarget(
+            name: "Delivery HTTP Client Tests",
+            dependencies: [
+                .target(name: "Delivery"),
+                .target(name: "Delivery HTTP Client"),
+                .product(name: "HTTP", package: "http-router"),
+                .product(name: "HTTP Client", package: "http-client"),
+                .product(name: "HTTP Client Public", package: "http-client"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
+                .product(name: "IP Address", package: "ip-address"),
+                .product(name: "IETF RFC 1035", package: "ietf-rfc-1035"),
+                .product(name: "Domain Name System", package: "domain-name-system"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Time", package: "time"),
             ]
         ),
         .target(
