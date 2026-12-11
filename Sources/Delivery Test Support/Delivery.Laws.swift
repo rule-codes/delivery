@@ -1,0 +1,150 @@
+import Byte
+public import Delivery
+import Delivery_Dispatch
+import Delivery_Store
+public import ISO_9075_Call_Level_Interface
+import SQL
+import SQL_Migrations
+import Time
+
+extension Delivery {
+    public enum Laws {}
+}
+
+extension Delivery.Laws {
+    static func moment(_ seconds: Swift.Int64) -> Time.Instant { .init(secondsSinceUnixEpoch: seconds) }
+
+    static func refusal<Value>(_ ask: () async throws(Delivery.Refusal) -> Value) async -> Delivery.Refusal? {
+        do throws(Delivery.Refusal) {
+            _ = try await ask()
+            return nil
+        } catch {
+            return error
+        }
+    }
+
+    public static func violations<Database: ISO.`9075`.Database>(
+        of database: Database
+    ) async throws(Delivery.Refusal) -> [Violation] {
+        var violations: [Violation] = []
+        func expect<Value: Swift.Equatable>(_ law: Swift.String, _ actual: Value, _ expected: Value) {
+            if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
+        }
+        let store = Delivery.Store(database)
+        do throws(SQL.Migrator<Database>.Error) {
+            try await store.install()
+            try await store.install()
+        } catch {
+            return [.init(law: "the schema installs, twice as once", expected: "no error", actual: "\(error)")]
+        }
+        let backoff = Delivery.Backoff(first: 10, ceiling: 25)
+        func messages(_ seconds: Swift.Int64, _ owner: Swift.String = "a", name: Swift.String = "") -> Delivery.Messages {
+            Delivery.Messages(database, owner: .init(owner), now: { moment(seconds) }, name: { .init(name) })
+        }
+        func queue(_ seconds: Swift.Int64) -> Delivery.Queue { Delivery.Queue(database, backoff: backoff, now: { moment(seconds) }) }
+        let destination: Delivery.Destination
+        do throws(Delivery.Destination.Refusal) {
+            destination = try Delivery.Destination("https://example.com/hook")
+        } catch {
+            return [.init(law: "a public https address is a destination", expected: "no error", actual: "\(error)")]
+        }
+        let headers = [Delivery.Header(name: "Content-Type", value: "application/json"), Delivery.Header(name: "X-Note", value: "a: b")]
+        let body: [Byte] = [Swift.UInt8]([0x7B, 0x7D, 0x00, 0xFF]).map { Byte(bitPattern: $0) }
+
+        expect("an owner with no messages has none that failed", try await messages(100).failed(), [])
+        expect("an empty queue leases nothing", try await queue(100).lease(limit: 10), [])
+
+        let first = try await messages(100, name: "m1").publish(draft: .init(destination: destination, headers: headers, body: body, limit: 3))
+        expect(
+            "a message is kept as it was accepted, due at once",
+            first,
+            .init(id: .init("m1"), destination: destination, method: .post, headers: headers, body: body, due: moment(100), limit: 3, accepted: moment(100), cancelled: nil)
+        )
+        expect("a message reads back as it was accepted", try await messages(101).message(id: first.id).message, first)
+        expect("a message with no attempt waits from its due moment", try await messages(101).message(id: first.id).standing, .waiting(due: moment(100)))
+        expect("another owner does not find the message", await refusal { () async throws(Delivery.Refusal) in try await messages(101, "b").message(id: first.id) }, .notFound)
+        expect("another owner cannot cancel the message", await refusal { () async throws(Delivery.Refusal) in try await messages(101, "b").cancel(id: first.id) }, .notFound)
+        expect(
+            "a message with no attempt allowed is refused",
+            await refusal { () async throws(Delivery.Refusal) in try await messages(101, name: "m0").publish(draft: .init(destination: destination, limit: 0)) },
+            .unreadable("a message has at least one attempt")
+        )
+        expect("a refused message is not kept", await refusal { () async throws(Delivery.Refusal) in try await messages(101).message(id: .init("m0")) }, .notFound)
+
+        let later = try await messages(102, name: "m2").publish(draft: .init(destination: destination, due: moment(500), limit: 1))
+        expect("a message with a later moment is due then", later.due, moment(500))
+        expect("a message that is not due is not leased", try await queue(110).lease(limit: 10).map(\.message.id), [first.id])
+        expect("a leased message is not leased again while it is held", try await queue(120).lease(limit: 10), [])
+        expect("a hold ends by itself, and the attempt keeps its number", try await queue(170).lease(limit: 10), [.init(message: first, number: 1)])
+
+        expect(
+            "an attempt that is not the next one is refused",
+            await refusal { () async throws(Delivery.Refusal) in try await queue(171).record(message: first.id, number: 2, outcome: .unreachable) },
+            .unreadable("attempt 2 is not the next attempt of this message")
+        )
+        expect("a refused attempt is not kept", try await messages(171).message(id: first.id).attempts, [])
+        expect(
+            "an attempt of a message that is not kept is not found",
+            await refusal { () async throws(Delivery.Refusal) in try await queue(171).record(message: .init("none"), number: 1, outcome: .unreachable) },
+            .notFound
+        )
+
+        let one = try await queue(180).record(message: first.id, number: 1, outcome: .unreachable)
+        expect("an attempt that failed sets the next moment by the backoff", one, .init(message: first.id, number: 1, at: moment(180), outcome: .unreachable, next: moment(190)))
+        expect("a message whose attempt failed waits until the next moment", try await messages(181).message(id: first.id).standing, .waiting(due: moment(190)))
+        expect("a recorded attempt lets the message go, but not before its next moment", try await queue(189).lease(limit: 10), [])
+        expect("a message is leased again from its next moment, for the next attempt", try await queue(190).lease(limit: 10), [.init(message: first, number: 2)])
+        let two = try await queue(191).record(message: first.id, number: 2, outcome: .answered(status: 503))
+        expect("the wait doubles after each attempt", two.next, moment(211))
+        expect("no message is leased beyond the limit asked", try await queue(600).lease(limit: 1).map(\.message.id), [first.id])
+        let three = try await queue(601).record(message: first.id, number: 3, outcome: .answered(status: 500))
+        expect("the last attempt allowed sets no next moment", three.next, nil)
+        expect("a message whose last attempt failed has failed", try await messages(602).message(id: first.id).standing, .failed(at: moment(601)))
+        expect("a failed message is listed with its attempts, oldest first", try await messages(602).failed().map(\.attempts), [[one, two, three]])
+        expect("another owner's failed messages are not listed", try await messages(602, "b").failed(), [])
+        expect("a failed message is not leased", try await queue(700).lease(limit: 10).map(\.message.id), [later.id])
+        expect("a failed message cannot be cancelled", await refusal { () async throws(Delivery.Refusal) in try await messages(700).cancel(id: first.id) }, .settled)
+        expect(
+            "an attempt after the last one is refused",
+            await refusal { () async throws(Delivery.Refusal) in try await queue(700).record(message: first.id, number: 4, outcome: .unreachable) },
+            .unreadable("attempt 4 is not the next attempt of this message")
+        )
+
+        let done = try await queue(701).record(message: later.id, number: 1, outcome: .answered(status: 204))
+        expect("a success sets no next moment", done.next, nil)
+        expect("a message that met success is delivered", try await messages(702).message(id: later.id).standing, .delivered(at: moment(701)))
+        expect("a delivered message has not failed", try await messages(702).failed().map(\.message.id), [first.id])
+        expect("a delivered message cannot be sent again", await refusal { () async throws(Delivery.Refusal) in try await messages(702, name: "m9").resend(id: later.id) }, .settled)
+
+        let copy = try await messages(800, name: "m3").resend(id: first.id)
+        expect(
+            "a failed message is sent again as a copy, due at once",
+            copy,
+            .init(id: .init("m3"), destination: destination, method: .post, headers: headers, body: body, due: moment(800), limit: 3, accepted: moment(800), cancelled: nil)
+        )
+        expect(
+            "a name that a message has is not given twice",
+            await refusal { () async throws(Delivery.Refusal) in try await messages(801, "b", name: "m3").publish(draft: .init(destination: destination)) },
+            .unavailable
+        )
+        let cancelled = try await messages(810).cancel(id: copy.id)
+        expect("a cancelled message stands as cancelled", cancelled.standing, .cancelled(at: moment(810)))
+        expect("a cancelled message is not leased", try await queue(900).lease(limit: 10), [])
+        expect("a cancelled message cannot be cancelled again", await refusal { () async throws(Delivery.Refusal) in try await messages(900).cancel(id: copy.id) }, .settled)
+
+        let fourth = try await messages(1000, name: "m4").publish(draft: .init(destination: destination, method: .put, limit: 2))
+        let fifth = try await messages(1001, name: "m5").publish(draft: .init(destination: destination, limit: 2))
+        let sender = Delivery.Sender(send: { input in input.leased.message.id == fourth.id ? .answered(status: 200) : .unreachable })
+        let passed = try await Delivery.Dispatch(queue: queue(1010), sender: sender).pass(limit: 10)
+        expect(
+            "a pass makes one attempt for each due message, the one due first first, and keeps what the sender met",
+            passed,
+            [
+                .init(message: fourth.id, number: 1, at: moment(1010), outcome: .answered(status: 200), next: nil),
+                .init(message: fifth.id, number: 1, at: moment(1010), outcome: .unreachable, next: moment(1020)),
+            ]
+        )
+        expect("a pass with nothing due makes no attempt", try await Delivery.Dispatch(queue: queue(1011), sender: sender).pass(limit: 10), [])
+        return violations
+    }
+}

@@ -1,0 +1,147 @@
+// swift-tools-version: 6.4
+
+import PackageDescription
+
+let package = Package(
+    name: "delivery",
+    platforms: [
+        .macOS(.v27),
+        .iOS(.v27),
+        .tvOS(.v27),
+        .watchOS(.v27),
+        .visionOS(.v27),
+    ],
+    products: [
+        .library(name: "Delivery", targets: ["Delivery"]),
+        .library(name: "Delivery SQL", targets: ["Delivery SQL"]),
+        .library(name: "Delivery Schema", targets: ["Delivery Schema"]),
+        .library(name: "Delivery Store", targets: ["Delivery Store"]),
+        .library(name: "Delivery Dispatch", targets: ["Delivery Dispatch"]),
+        .library(name: "Delivery Test Support", targets: ["Delivery Test Support"]),
+    ],
+    dependencies: [
+        .package(url: "https://github.com/rule-codes/interface", branch: "main"),
+        .package(url: "https://github.com/rule-codes/time", branch: "main"),
+        .package(url: "https://github.com/rule-codes/byte", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-4007", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-6890", branch: "main"),
+        .package(url: "https://github.com/rule-codes/sql", branch: "main"),
+        .package(url: "https://github.com/rule-codes/iso-9075", branch: "main"),
+        .package(url: "https://github.com/rule-codes/sqlite", branch: "main"),
+        .package(url: "https://github.com/rule-codes/file-system", branch: "main", traits: ["Threads"]),
+    ],
+    targets: [
+        .target(
+            name: "Delivery",
+            dependencies: [
+                .product(name: "Interface", package: "interface"),
+                .product(name: "Time", package: "time"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
+                .product(name: "IETF RFC 4007", package: "ietf-rfc-4007"),
+                .product(name: "IETF RFC 6890", package: "ietf-rfc-6890"),
+            ]
+        ),
+        .target(
+            name: "Delivery SQL",
+            dependencies: [
+                .target(name: "Delivery"),
+                .product(name: "SQL", package: "sql"),
+                .product(name: "SQL Macros", package: "sql"),
+                .product(name: "Time", package: "time"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
+                .product(name: "IETF RFC 4648", package: "ietf-rfc-4648"),
+            ]
+        ),
+        .target(
+            name: "Delivery Schema",
+            dependencies: [
+                .product(name: "SQL", package: "sql"),
+                .product(name: "SQL Macros", package: "sql"),
+                .product(name: "SQL Migrations", package: "sql"),
+                .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
+            ],
+            exclude: ["Migrations.lock"]
+        ),
+        .target(
+            name: "Delivery Store",
+            dependencies: [
+                .target(name: "Delivery"),
+                .target(name: "Delivery SQL"),
+                .target(name: "Delivery Schema"),
+                .product(name: "SQL", package: "sql"),
+                .product(name: "SQL Macros", package: "sql"),
+                .product(name: "SQL Migrations", package: "sql"),
+                .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
+                .product(name: "Time", package: "time"),
+            ]
+        ),
+        .target(
+            name: "Delivery Dispatch",
+            dependencies: [
+                .target(name: "Delivery")
+            ]
+        ),
+        .target(
+            name: "Delivery Test Support",
+            dependencies: [
+                .target(name: "Delivery"),
+                .target(name: "Delivery Store"),
+                .target(name: "Delivery Dispatch"),
+                .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
+                .product(name: "SQL", package: "sql"),
+                .product(name: "SQL Migrations", package: "sql"),
+                .product(name: "Time", package: "time"),
+                .product(name: "Byte", package: "byte"),
+            ]
+        ),
+        .testTarget(
+            name: "Delivery Tests",
+            dependencies: [
+                .target(name: "Delivery"),
+                .product(name: "Time", package: "time"),
+            ]
+        ),
+        .testTarget(
+            name: "Delivery Schema Tests",
+            dependencies: [
+                .target(name: "Delivery Schema"),
+                .product(name: "SQL", package: "sql"),
+                .product(name: "SQL Macros", package: "sql"),
+                .product(name: "SQL Migrations", package: "sql"),
+                .product(name: "SQL Test Support", package: "sql"),
+                .product(name: "SQLite", package: "sqlite"),
+                .product(name: "File System", package: "file-system"),
+                .product(name: "ISO 9075 Information Schema", package: "iso-9075"),
+            ],
+            exclude: ["__Snapshots__"]
+        ),
+        .testTarget(
+            name: "Delivery Store Tests",
+            dependencies: [
+                .target(name: "Delivery"),
+                .target(name: "Delivery Store"),
+                .target(name: "Delivery Test Support"),
+                .product(name: "SQLite", package: "sqlite"),
+            ]
+        ),
+    ],
+    swiftLanguageModes: [.v6]
+)
+
+for target in package.targets where ![.system, .binary, .plugin, .macro].contains(target.type) {
+    target.swiftSettings =
+        (target.swiftSettings ?? []) + [
+            .strictMemorySafety(),
+            .enableUpcomingFeature("ExistentialAny"),
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .enableUpcomingFeature("MemberImportVisibility"),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+            .enableExperimentalFeature("Lifetimes"),
+            .treatAllWarnings(as: .error),
+        ]
+}

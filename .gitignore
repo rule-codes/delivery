@@ -1,0 +1,16 @@
+/*
+!/Sources
+!/Tests
+!/Package.swift
+!/README.md
+!/.gitignore
+
+/Sources/**
+!/Sources/**/
+!/Sources/**/*.swift
+!/Sources/**/Migrations.lock
+/Tests/**
+!/Tests/**/
+!/Tests/**/*.swift
+!/Tests/**/__Snapshots__/*
+!/.github

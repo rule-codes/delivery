@@ -1,0 +1,18 @@
+TABLE "attempts"
+  "message" TEXT NOT NULL
+  "number" INT NOT NULL
+  "at" INT NOT NULL
+  "status" INT
+  "next" INT
+TABLE "messages"
+  "id" TEXT NOT NULL
+  "owner" TEXT NOT NULL
+  "destination" TEXT NOT NULL
+  "method" TEXT NOT NULL
+  "headers" TEXT NOT NULL
+  "body" TEXT NOT NULL
+  "due" INT NOT NULL
+  "attempts" INT NOT NULL
+  "accepted" INT NOT NULL
+  "cancelled" INT
+  "lease" INT NOT NULL
