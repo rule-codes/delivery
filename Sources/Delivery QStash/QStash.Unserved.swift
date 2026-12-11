@@ -12,6 +12,12 @@ extension QStash.Unserved {
         "flow-control-key", "flow-control-value", "label", "redact-fields", "cron", "schedule-id",
     ]
 
+    public static let retries = 100
+
+    public static let delay = 31_536_000
+
+    public static let moment = 253_402_300_799
+
     public static let families: [Swift.String] = ["callback-", "failure-callback-"]
 
     public static func first(in options: [HTTP.Field]) -> Swift.String? {

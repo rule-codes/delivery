@@ -84,6 +84,15 @@ import Time
         await #expect(throws: Delivery.Refusal.notFound) { try await messages.message(id: .init("msg_1")) }
     }
 
+    @Test func `a number over its bound is refused, and a field that is no number of its kind is not read as a publish`() async throws {
+        let (messages, serve) = Self.service(on: try await Self.database())
+        for (name, value) in [("Upstash-Retries", "9223372036854775807"), ("Upstash-Delay", "9223372036854775807s"), ("Upstash-Delay", "400d"), ("Upstash-Not-Before", "9223372036854775807")] {
+            #expect(await serve(try Self.publish("/v2/publish/https://example.com/hook", [(name, value)])).status == .badRequest)
+        }
+        #expect(await serve(try Self.publish("/v2/publish/https://example.com/hook", [("Upstash-Delay", "10")])).status == .notFound)
+        await #expect(throws: Delivery.Refusal.notFound) { try await messages.message(id: .init("msg_1")) }
+    }
+
     @Test func `a destination that is no public address is refused`() async throws {
         let (_, serve) = Self.service(on: try await Self.database())
         for target in ["/v2/publish/my-url-group", "/v2/publish/http://127.0.0.1/hook", "/v2/publish/http://localhost/hook"] {

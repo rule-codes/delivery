@@ -12,6 +12,15 @@ extension QStash.Messages {
                 if let name = QStash.Unserved.first(in: input.options) {
                     throw .refused(QStash.Error(error: "\(name) is not served"), .badRequest)
                 }
+                guard (input.retries?.count ?? 0) <= QStash.Unserved.retries else {
+                    throw .refused(QStash.Error(error: "Upstash-Retries is over \(QStash.Unserved.retries)"), .badRequest)
+                }
+                guard (input.delay?.seconds ?? 0) <= QStash.Unserved.delay else {
+                    throw .refused(QStash.Error(error: "Upstash-Delay is over \(QStash.Unserved.delay) seconds"), .badRequest)
+                }
+                guard (input.notBefore?.seconds ?? 0) <= QStash.Unserved.moment else {
+                    throw .refused(QStash.Error(error: "Upstash-Not-Before is over \(QStash.Unserved.moment)"), .badRequest)
+                }
                 let destination: Delivery.Destination
                 do throws(Delivery.Destination.Refusal) {
                     destination = try Delivery.Destination(input.destination.description)
