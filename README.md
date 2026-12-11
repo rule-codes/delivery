@@ -25,6 +25,8 @@ Time is an input: every implementation takes `now`. The name of a new message is
 ## Limits
 
 - One process runs the passes. Two processes that lease at the same moment can both take a message.
+- A pass sends its messages one after another under one hold of 60 seconds each. A slow destination can let a later hold end before its attempt is made, and a second pass can then send that message too.
+- A pass stops at the first attempt it cannot keep. The other messages it holds wait until their hold ends.
 - A destination's name is checked, not what it resolves to. The sender must check the address it connects to.
 - There are no schedules and no signing keys yet.
 
