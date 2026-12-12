@@ -26,8 +26,6 @@ extension QStash.Signature {
 }
 
 extension QStash.Signature {
-    /// The signing of a sender: each attempt is signed with the current key of the message's owner. An owner without
-    /// an account gives nothing, so the attempt is not sent.
     public static func signing(
         over admission: Delivery.Admission,
         now: @escaping @Sendable () -> Time.Instant

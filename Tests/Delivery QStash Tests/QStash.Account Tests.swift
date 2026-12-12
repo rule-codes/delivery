@@ -61,11 +61,23 @@ import Time
         let now: @Sendable () -> Time.Instant = { moment }
         let secrets = Mutex(0)
         let names = Mutex(0)
-        let accounts = Delivery.Accounts(database, now: now) { secrets.withLock { $0 += 1; return "secret_\($0)" } }
+        let accounts = Delivery.Accounts(database, now: now) {
+            secrets.withLock {
+                $0 += 1
+                return "secret_\($0)"
+            }
+        }
         let admission = Delivery.Admission(database)
         let serve = QStash.API.answer(
             over: admission,
-            messages: { owner in Delivery.Messages(database, owner: owner, now: now) { names.withLock { $0 += 1; return .init("msg_\($0)") } } },
+            messages: { owner in
+                Delivery.Messages(database, owner: owner, now: now) {
+                    names.withLock {
+                        $0 += 1
+                        return .init("msg_\($0)")
+                    }
+                }
+            },
             now: now
         )
         let sent = Sent()

@@ -71,7 +71,6 @@ extension Delivery.Attempt.Record {
 }
 
 extension Delivery.Attempt.Record {
-    /// The number of attempts made for `owner` from `start` up to `end`.
     package static func used(by owner: Delivery.Owner, from start: Swift.Int, to end: Swift.Int) -> SQL.Expression<Swift.Int> {
         #sql(
             """

@@ -13,8 +13,6 @@ extension QStash.API {
 }
 
 extension QStash.API {
-    /// The answer to any request: the account is the one that holds the request's bearer token, and the request is
-    /// answered over that account's messages and signing keys. A request without a known token is answered with 401.
     public static func answer(
         over admission: Delivery.Admission,
         messages: @escaping @Sendable (Delivery.Owner) -> Delivery.Messages,

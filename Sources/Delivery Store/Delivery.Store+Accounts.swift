@@ -7,10 +7,8 @@ import SQL
 public import Time
 
 extension Delivery.Store {
-    /// The seconds in a day; an allowance counts the attempts of one day in UTC.
     public static var day: Swift.Int { 86_400 }
 
-    /// What is kept of a token: its SHA-256 digest in hexadecimal.
     public static func digest(of token: Swift.String) -> Swift.String {
         NIST.FIPS.`180`.`4`.SHA256.digest(token.utf8.map(Byte.init(bitPattern:))).hex
     }
@@ -66,7 +64,6 @@ extension Delivery.Store {
         return .answered(Delivery.Account(record))
     }
 
-    /// Whether `owner` has used its allowance for the day of `moment`. An owner without an account has no allowance.
     static func exhausted(_ owner: Delivery.Owner, at moment: Time.Instant, on connection: borrowing some Connection) throws(ISO.`9075`.Error) -> Swift.Bool {
         guard let allowance = try Delivery.Account.Record.of(owner).fetch.one(connection)?.allowance else { return false }
         let start = seconds(moment) / day * day

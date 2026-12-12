@@ -2,7 +2,6 @@ public import Interface
 public import Time
 
 extension Delivery {
-    /// What the party that sells the service may ask about its customers.
     @Interface(inputConformances: ["Swift.Equatable", "Swift.Sendable"])
     public struct Accounts: Accounts.Interface, Sendable {
         public protocol Interface {

@@ -3,8 +3,6 @@ public import ISO_9075_Call_Level_Interface
 public import Time
 
 extension Delivery.Accounts {
-    /// Accounts kept in `database`. `secret` gives a new secret each time it is called; it must come from a source
-    /// that cannot be guessed.
     public init<Database: ISO.`9075`.Database>(
         _ database: Database,
         now: @escaping @Sendable () -> Time.Instant,
