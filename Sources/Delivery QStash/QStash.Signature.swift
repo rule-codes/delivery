@@ -4,10 +4,6 @@ public import QStash
 public import Time
 
 extension QStash.Signature {
-    /// The headers QStash adds to one attempt: the signature, the message's id and the number of earlier attempts.
-    ///
-    /// The signature is made for this attempt at `moment`, over the destination as it was published and the body as it
-    /// is sent. Nil when the signature cannot be made.
     public static func headers(
         for leased: Delivery.Message.Leased,
         key: QStash.Signature.Key,
