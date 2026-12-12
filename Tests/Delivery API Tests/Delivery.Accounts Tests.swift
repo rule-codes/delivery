@@ -89,6 +89,13 @@ import Time
         #expect(await Self.result { () async throws(Delivery.Refusal) in try await sent.open(owner: second, allowance: nil) } == other)
         #expect(Self.succeeded(other))
 
+        let limited = await Self.result { () async throws(Delivery.Refusal) in try await direct.accounts.limit(owner: first, allowance: 5) }
+        #expect(await Self.result { () async throws(Delivery.Refusal) in try await sent.limit(owner: first, allowance: 5) } == limited)
+        #expect(limited == .success(.init(allowance: 5)))
+        let unlimited = await Self.result { () async throws(Delivery.Refusal) in try await direct.accounts.limit(owner: first, allowance: nil) }
+        #expect(await Self.result { () async throws(Delivery.Refusal) in try await sent.limit(owner: first, allowance: nil) } == unlimited)
+        #expect(unlimited == .success(.init(allowance: nil)))
+
         let renewed = await Self.result { () async throws(Delivery.Refusal) in try await direct.accounts.renew(owner: first) }
         #expect(await Self.result { () async throws(Delivery.Refusal) in try await sent.renew(owner: first) } == renewed)
         #expect(Self.succeeded(renewed))

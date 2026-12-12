@@ -18,6 +18,9 @@ extension Delivery.Accounts {
             renew: { input throws(Delivery.Refusal) in
                 try await database.write(Delivery.Ledger.Renewing(token: try secret(), owner: input.owner))
             },
+            limit: { input throws(Delivery.Refusal) in
+                try await database.write(Delivery.Ledger.Limiting(owner: input.owner, allowance: input.allowance))
+            },
             usage: { input throws(Delivery.Refusal) in
                 let start = Delivery.Ledger.seconds(input.from)
                 let end = Delivery.Ledger.seconds(input.to)

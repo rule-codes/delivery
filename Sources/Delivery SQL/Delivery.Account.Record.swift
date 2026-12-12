@@ -39,6 +39,10 @@ extension Delivery.Account.Record {
         Self.where { $0.token.eq(token) }
     }
 
+    package static func limiting(_ owner: Delivery.Owner, allowance: Cardinal?) -> some SQL.Statement<()> {
+        Self.where { $0.owner.eq(owner.name) }.update { $0.allowance = #bind(allowance.map(Swift.Int.init(clamping:))) }
+    }
+
     package static func renewing(_ owner: Delivery.Owner, token: Swift.String) -> some SQL.Statement<()> {
         Self.where { $0.owner.eq(owner.name) }.update { $0.token = #bind(token) }
     }

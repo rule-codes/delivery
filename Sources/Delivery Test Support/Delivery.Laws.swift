@@ -197,6 +197,12 @@ extension Delivery.Laws {
         _ = try await accounts(day).open(owner: second, allowance: nil)
         expect("an account without an allowance has none", try await admission.account(owner: second).allowance == nil)
 
+        expect("an allowance can be set to none and back", try await accounts(day).limit(owner: first, allowance: nil) == .init(allowance: nil))
+        expect("an account whose allowance was taken away has none", try await admission.account(owner: first).allowance == nil)
+        expect("a new allowance is the account's allowance", try await accounts(day).limit(owner: first, allowance: 1) == .init(allowance: 1))
+        expect("the allowance set is the one kept", try await admission.account(owner: first).allowance == 1)
+        expect("an owner without an account has no allowance to set", await refusal { () async throws(Delivery.Refusal) in try await accounts(day).limit(owner: nobody, allowance: 1) } == .notFound)
+
         let renewed = try await accounts(day + 1).renew(owner: first)
         expect("a renewed account gets a new token and keeps its signing secrets", renewed.token != opened.token && renewed.signing == signing)
         expect("the token before a renewal holds no account", await refusal { () async throws(Delivery.Refusal) in try await admission.holder(token: opened.token) } == .notFound)

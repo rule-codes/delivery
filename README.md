@@ -40,6 +40,7 @@ Time is an input: every implementation takes `now`. The name of a new message is
 |---|---|---|
 | `open` | `POST /accounts/{owner}`, with `?allowance=` when there is one | the credentials, as JSON: `token`, and `signing` with `current` and `next` |
 | `renew` | `PUT /accounts/{owner}/token` | the credentials, with the new token |
+| `limit` | `PUT /accounts/{owner}/allowance?allowance=` | the allowance now kept; without the parameter the account has no limit, and 0 stops it |
 | `usage` | `GET /accounts/{owner}/usage?from=&to=` | `{"attempts": …}` |
 
 - A moment travels as whole seconds since 1970; a fraction of a second is dropped.
