@@ -143,7 +143,7 @@ extension Delivery.Store {
         for record in due {
             try Delivery.Message.Record.leasing(record.id, until: now + hold).execute(connection)
             let made = attempts.count { $0.message == record.id }
-            leased.append(Delivery.Message.Leased(message: Delivery.Message(record), number: made + 1))
+            leased.append(Delivery.Message.Leased(message: Delivery.Message(record), owner: Delivery.Owner(record.owner), number: made + 1))
         }
         return leased
     }

@@ -9,13 +9,15 @@ import IETF_RFC_9110
 extension Delivery.Sender {
     public init(
         over client: HTTP.Client.Public,
-        signing: @escaping @Sendable (Delivery.Message.Leased) -> [Delivery.Header] = { _ in [] }
+        signing: @escaping @Sendable (Delivery.Message.Leased) async -> [Delivery.Header]? = { _ in [] }
     ) {
         self.init(
             send: { input in
                 let message = input.leased.message
+                guard let signed = await signing(input.leased) else { return .unreachable }
+                let names = Swift.Set(signed.map { $0.name.lowercased() })
                 var fields: [IETF.RFC.`9110`.Field] = []
-                for header in message.headers + signing(input.leased) {
+                for header in message.headers.filter({ !names.contains($0.name.lowercased()) }) + signed {
                     do throws(IETF.RFC.`9110`.Field.Error) {
                         fields.append(try IETF.RFC.`9110`.Field(name: header.name, value: header.value))
                     } catch {

@@ -34,8 +34,10 @@ import Time
     static func service(owner: Swift.String = "a", on database: SQLite.Database) -> (Delivery.Messages, @Sendable (HTTP.Router.Request) async -> HTTP.Router.Response) {
         let now: @Sendable () -> Time.Instant = { .init(secondsSinceUnixEpoch: 1000) }
         let messages = Delivery.Messages(database, owner: .init(owner), now: now, name: { .init("msg_1") })
-        return (messages, QStash.API.served(QStash.API(over: messages, now: now)))
+        return (messages, QStash.API.served(QStash.API(over: messages, keys: keys, now: now)))
     }
+
+    static let keys = QStash.Signature.Keys(current: "sig_current", next: "sig_next")
 
     static func database() async throws -> SQLite.Database {
         let database = try SQLite.Database()
@@ -135,5 +137,31 @@ import Time
         await #expect(throws: QStash.Failure.refused(QStash.Error(error: "message not found"), .notFound)) {
             try await QStash.API(sending: other).messages.get(id: "msg_1")
         }
+    }
+
+    @Test func `the keys endpoint gives the caller's signing keys`() async throws {
+        let (_, serve) = Self.service(on: try await Self.database())
+        let client = QStash.API(sending: serve)
+        #expect(try await client.keys.get() == Self.keys)
+    }
+
+    @Test func `an attempt is signed over the destination as it was published, the body as sent, and names its owner`() async throws {
+        let database = try await Self.database()
+        let (_, serve) = Self.service(on: database)
+        let address = "https://Example.com:443/a%2Fb/?x=1&y"
+        let response = await serve(try Self.publish("/v2/publish/" + address, [("Upstash-Forward-Upstash-Signature", "forged")], body: "hello"))
+        #expect(response.status == .ok)
+        let moment = Time.Instant(secondsSinceUnixEpoch: 1000)
+        let leased = try await Delivery.Queue(database, now: { moment }).lease(limit: 1)
+        #expect(leased.map(\.owner) == [Delivery.Owner("a")])
+        let headers = try #require(leased.first.flatMap { QStash.Signature.headers(for: $0, key: Self.keys.current, moment: moment) })
+        let claims = QStash.Signature.Claims(destination: address, body: Self.bytes("hello"), moment: 1000, id: "msg_1.1")
+        #expect(
+            headers == [
+                Delivery.Header(name: "Upstash-Signature", value: try #require(QStash.Signature(claims, key: "sig_current")).token),
+                Delivery.Header(name: "Upstash-Message-Id", value: "msg_1"),
+                Delivery.Header(name: "Upstash-Retried", value: "0"),
+            ]
+        )
     }
 }

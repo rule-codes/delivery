@@ -75,7 +75,7 @@ extension Delivery.Laws {
         expect("a message with a later moment is due then", later.due, moment(500))
         expect("a message that is not due is not leased", try await queue(110).lease(limit: 10).map(\.message.id), [first.id])
         expect("a leased message is not leased again while it is held", try await queue(120).lease(limit: 10), [])
-        expect("a hold ends by itself, and the attempt keeps its number", try await queue(170).lease(limit: 10), [.init(message: first, number: 1)])
+        expect("a hold ends by itself, and the attempt keeps its number", try await queue(170).lease(limit: 10), [.init(message: first, owner: .init("a"), number: 1)])
 
         expect(
             "an attempt that is not the next one is refused",
@@ -93,7 +93,7 @@ extension Delivery.Laws {
         expect("an attempt that failed sets the next moment by the backoff", one, .init(message: first.id, number: 1, at: moment(180), outcome: .unreachable, next: moment(190)))
         expect("a message whose attempt failed waits until the next moment", try await messages(181).message(id: first.id).standing, .waiting(due: moment(190)))
         expect("a recorded attempt lets the message go, but not before its next moment", try await queue(189).lease(limit: 10), [])
-        expect("a message is leased again from its next moment, for the next attempt", try await queue(190).lease(limit: 10), [.init(message: first, number: 2)])
+        expect("a message is leased again from its next moment, for the next attempt", try await queue(190).lease(limit: 10), [.init(message: first, owner: .init("a"), number: 2)])
         let two = try await queue(191).record(message: first.id, number: 2, outcome: .answered(status: 503))
         expect("the wait doubles after each attempt", two.next, moment(211))
         expect("no message is leased beyond the limit asked", try await queue(600).lease(limit: 1).map(\.message.id), [first.id])

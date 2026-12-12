@@ -45,12 +45,12 @@ import Time
             accepted: moment,
             cancelled: nil
         )
-        return Delivery.Message.Leased(message: message, number: 2)
+        return Delivery.Message.Leased(message: message, owner: Delivery.Owner("o1"), number: 2)
     }
 
     static func sender(
         answering answer: @escaping @Sendable (IETF.RFC.`9110`.Message.Request<[Byte]>) async -> IETF.RFC.`9110`.Message.Response<[Byte]>,
-        signing: @escaping @Sendable (Delivery.Message.Leased) -> [Delivery.Header] = { _ in [] }
+        signing: @escaping @Sendable (Delivery.Message.Leased) async -> [Delivery.Header]? = { _ in [] }
     ) -> Delivery.Sender {
         Delivery.Sender(
             over: HTTP.Client.Public(client: .answered(by: answer), resolver: resolver, redirects: 0, size: 0, media: []),
@@ -93,5 +93,22 @@ import Time
     @Test func `a header that is no field is not sent`() async throws {
         let sender = Self.sender(answering: { _ in IETF.RFC.`9110`.Message.Response(status: .ok) })
         #expect(await sender.send(leased: try Self.leased("https://example.com/hook", headers: [.init(name: "Bad Name", value: "x")])) == .unreachable)
+    }
+
+    @Test func `a message whose signing gives nothing is not sent`() async throws {
+        let sender = Self.sender(answering: { _ in IETF.RFC.`9110`.Message.Response(status: .ok) }, signing: { _ in nil })
+        #expect(await sender.send(leased: try Self.leased("https://example.com/hook")) == .unreachable)
+    }
+
+    @Test func `a header of the signing replaces the message's header of that name, whatever its case`() async throws {
+        let sender = Self.sender(
+            answering: { request in
+                let sent = request.headers[.init(unchecked: "X-Signature")].map(\.description)
+                return IETF.RFC.`9110`.Message.Response(status: sent == ["ours"] ? .ok : .badRequest)
+            },
+            signing: { _ in [.init(name: "X-Signature", value: "ours")] }
+        )
+        let leased = try Self.leased("https://example.com/hook", headers: [.init(name: "x-signature", value: "theirs")])
+        #expect(await sender.send(leased: leased) == .answered(status: 200))
     }
 }

@@ -20,7 +20,7 @@ Time is an input: every implementation takes `now`. The name of a new message is
 | `Delivery.Queue` | what the store must do | lease due messages, keep an attempt |
 | `Delivery.Sender` | what an adapter must do | send one message once. Whoever composes it decides how a message is signed. |
 
-`Delivery Store` answers `Messages` and `Queue` over any ISO 9075 database. `Delivery Dispatch` answers `Dispatch` over a queue and a sender. `Delivery HTTP Client` answers `Sender` over the public client of http-client: it resolves the destination's name, sends to no address that is not globally reachable, follows no redirect, and adds the headers its `signing` function gives for the attempt. A status is the outcome; a refused address, a header that is no HTTP field and a failed exchange are all `unreachable`. `Delivery QStash` answers the QStash API of Upstash, as the package qstash declares it, over `Messages`: `QStash.API(over: messages, now:)`. A host that mounts it gives `HTTP.answer(request, with: api)` each request of one owner.
+`Delivery Store` answers `Messages` and `Queue` over any ISO 9075 database. `Delivery Dispatch` answers `Dispatch` over a queue and a sender. `Delivery HTTP Client` answers `Sender` over the public client of http-client: it resolves the destination's name, sends to no address that is not globally reachable, follows no redirect, and adds the headers its `signing` function gives for the attempt. A header of the signing replaces the message's header of the same name. A signing that gives nothing means the message is not sent, and the attempt is unreachable. A leased message names its owner, so the signing can use that owner's key. A status is the outcome; a refused address, a header that is no HTTP field and a failed exchange are all `unreachable`. `Delivery QStash` answers the QStash API of Upstash, as the package qstash declares it, over `Messages`: `QStash.API(over: messages, now:)`. A host that mounts it gives `HTTP.answer(request, with: api)` each request of one owner.
 
 ## QStash over Delivery
 
@@ -40,7 +40,8 @@ No target runs a loop: a host calls `pass` on its own clock.
 - A pass stops at the first attempt it cannot keep. The other messages it holds wait until their hold ends.
 - The sender checks the addresses a name resolves to, and the transport then resolves the name again to connect. A name whose answer changes between the two is not caught.
 - A header is checked only when it is sent. A message with a header that is no HTTP field is accepted and then fails every attempt.
-- There are no schedules and no signing keys yet: a delivery carries no `Upstash-Signature`, and `GET /v2/keys` is 404.
+- `QStash.Signature.headers(for:key:moment:)` gives the headers of one attempt: `Upstash-Signature`, made for that attempt over the destination as it was published and the body as it is sent, `Upstash-Message-Id` and `Upstash-Retried`. `GET /v2/keys` gives the keys the answer was built with. The keys are not kept in the store yet, and they cannot be rotated: `POST /v2/keys/rotate` is 404.
+- There are no schedules.
 - A typed field that cannot be read, such as `Upstash-Delay: 10` without a unit, makes the request no publish, and the answer is 404 where QStash gives 400.
 - A publish puts an address after a fixed path, so the request's path holds `//`. No test shows that the host's HTTP server passes such a path on as it was sent.
 - The QStash answer has not been run against the SDK of Upstash itself. Its tests send requests written as that SDK's source prints them.
