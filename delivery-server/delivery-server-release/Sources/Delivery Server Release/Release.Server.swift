@@ -6,7 +6,7 @@ extension Release.Server {
         repository: "https://github.com/rule-codes/delivery.git",
         image: "ghcr.io/rule-codes/delivery-server",
         deploy: "Developer/coenttb/rule-codes/deploy/delivery",
-        health: "https://delivery.invalid/health",
+        health: "https://delivery.rule.codes/health",
         toolchain: .init(
             version: "6.4.2",
             sdk: "swift-6.4.2-RELEASE_static-linux-0.1.0",
