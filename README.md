@@ -1,6 +1,6 @@
 # delivery
 
-A product of rule.codes, private for now: the delivery of messages over HTTP. A client hands in a message for a destination; delivery sends it when it is due, sends it again when the destination fails, and keeps every attempt.
+A product of rule.codes: the delivery of messages over HTTP. A client hands in a message for a destination; delivery sends it when it is due, sends it again when the destination fails, and keeps every attempt.
 
 ## What it holds
 
