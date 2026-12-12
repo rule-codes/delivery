@@ -43,8 +43,8 @@ No target runs a loop: a host calls `pass` on its own clock.
 - `QStash.Signature.headers(for:key:moment:)` gives the headers of one attempt: `Upstash-Signature`, made for that attempt over the destination as it was published and the body as it is sent, `Upstash-Message-Id` and `Upstash-Retried`. `GET /v2/keys` gives the keys the answer was built with. The keys are not kept in the store yet, and they cannot be rotated: `POST /v2/keys/rotate` is 404.
 - There are no schedules.
 - A typed field that cannot be read, such as `Upstash-Delay: 10` without a unit, makes the request no publish, and the answer is 404 where QStash gives 400.
-- A publish puts an address after a fixed path, so the request's path holds `//`. No test shows that the host's HTTP server passes such a path on as it was sent.
-- The QStash answer has not been run against the SDK of Upstash itself. Its tests send requests written as that SDK's source prints them.
+- A publish puts an address after a fixed path, so the request's path holds `//`. In the run by hand, http-server's Hummingbird responder passed such a path on as it was sent; no kept test shows it.
+- The QStash answer was run once by hand against the SDK of Upstash itself (`@upstash/qstash` 2.13.0, on 12 December 2026), behind http-server's Hummingbird responder on macOS: publish, get, cancel and the refusal of a callback worked, and the SDK's `Receiver` verified the signature of an attempt and rejected another body. That run is not a kept test. The tests here send requests written as that SDK's source prints them.
 
 ```bash
 swift test
