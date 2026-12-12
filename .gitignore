@@ -6,6 +6,7 @@
 !/.gitignore
 !/LICENSE.md
 !/LICENSE-COMMERCIAL.md
+!/delivery-server
 
 /Sources/**
 !/Sources/**/

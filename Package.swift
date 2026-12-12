@@ -19,6 +19,7 @@ let package = Package(
         .library(name: "Delivery Dispatch", targets: ["Delivery Dispatch"]),
         .library(name: "Delivery HTTP Client", targets: ["Delivery HTTP Client"]),
         .library(name: "Delivery QStash", targets: ["Delivery QStash"]),
+        .library(name: "Delivery API", targets: ["Delivery API"]),
         .library(name: "Delivery Test Support", targets: ["Delivery Test Support"]),
     ],
     dependencies: [
@@ -33,6 +34,9 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
         .package(url: "https://github.com/rule-codes/http-router", branch: "main", traits: ["Interface", "JSON"]),
         .package(url: "https://github.com/rule-codes/qstash", branch: "main"),
+        .package(url: "https://github.com/rule-codes/json", branch: "main"),
+        .package(url: "https://github.com/rule-codes/coder", branch: "main", traits: ["Macros", "Syntax"]),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-6750", branch: "main"),
         .package(url: "https://github.com/rule-codes/nist-fips-180-4", branch: "main"),
         .package(url: "https://github.com/rule-codes/http-client", branch: "main", traits: ["Public"]),
         .package(url: "https://github.com/rule-codes/ip-address", branch: "main"),
@@ -54,6 +58,45 @@ let package = Package(
                 .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
                 .product(name: "IETF RFC 4007", package: "ietf-rfc-4007"),
                 .product(name: "IETF RFC 6890", package: "ietf-rfc-6890"),
+                .product(name: "JSON", package: "json"),
+                .product(name: "JSON Macros", package: "json"),
+                .product(name: "Coder", package: "coder"),
+                .product(name: "Coder Macros", package: "coder"),
+            ]
+        ),
+        .target(
+            name: "Delivery API",
+            dependencies: [
+                .target(name: "Delivery"),
+                .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Time", package: "time"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "HTTP", package: "http-router"),
+                .product(name: "HTTP Router", package: "http-router"),
+                .product(name: "HTTP Router Interface", package: "http-router"),
+                .product(name: "HTTP Router JSON", package: "http-router"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "IETF RFC 6750", package: "ietf-rfc-6750"),
+                .product(name: "JSON", package: "json"),
+                .product(name: "JSON Macros", package: "json"),
+                .product(name: "Coder", package: "coder"),
+                .product(name: "Coder Macros", package: "coder"),
+            ]
+        ),
+        .testTarget(
+            name: "Delivery API Tests",
+            dependencies: [
+                .target(name: "Delivery"),
+                .target(name: "Delivery API"),
+                .target(name: "Delivery Store"),
+                .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Time", package: "time"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "HTTP", package: "http-router"),
+                .product(name: "HTTP Router", package: "http-router"),
+                .product(name: "HTTP Router Interface", package: "http-router"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "SQLite", package: "sqlite"),
             ]
         ),
         .target(

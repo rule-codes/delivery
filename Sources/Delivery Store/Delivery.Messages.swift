@@ -8,11 +8,11 @@ extension Delivery.Messages {
         _ database: some ISO.`9075`.Database,
         owner: Delivery.Owner,
         now: @escaping @Sendable () -> Time.Instant,
-        name: @escaping @Sendable () -> Delivery.Message.ID
+        name: @escaping @Sendable () throws(Delivery.Refusal) -> Delivery.Message.ID
     ) {
         self.init(
             publish: { input throws(Delivery.Refusal) in
-                let (moment, id) = (now(), name())
+                let (moment, id) = (now(), try name())
                 return try await database.write(Delivery.Ledger.Publishing(draft: input.draft, id: id, owner: owner, moment: moment))
             },
             message: { input throws(Delivery.Refusal) in
@@ -26,7 +26,7 @@ extension Delivery.Messages {
                 try await database.write(Delivery.Ledger.Failed(owner: owner))
             },
             resend: { input throws(Delivery.Refusal) in
-                let (moment, id) = (now(), name())
+                let (moment, id) = (now(), try name())
                 return try await database.write(Delivery.Ledger.Resending(id: input.id, copy: id, owner: owner, moment: moment))
             }
         )

@@ -27,10 +27,29 @@ Time is an input: every implementation takes `now`. The name of a new message is
 `Delivery.Accounts` is what the party that sells the service may ask: `open` an account for an owner, with an optional allowance of attempts a day, `renew` its token, and read its `usage` in a span of time. `open` and `renew` give the credentials once: the token to publish with and the two signing secrets. `Delivery.Admission` is what a host must find before it answers or signs: the account that holds a token, and an owner's account. `Delivery Store` answers both.
 
 - The store keeps the SHA-256 digest of a token, never the token. The signing secrets are kept readable, because an account may ask for them.
-- The store makes no secrets: the host gives `Delivery.Accounts` a function that makes one, from a source that cannot be guessed.
+- The store makes no secrets and no message ids: the host gives `Delivery.Accounts` a function that makes a secret, from a source that cannot be guessed, and `Delivery.Messages` one that names a message. Either may refuse, and then nothing is kept.
 - One attempt is one unit of usage, a retry included. Usage is counted from the attempts the store keeps.
 - A publish for an account that used its allowance in the current day (UTC) is refused as `exhausted`. An owner without an account has no allowance.
 - An owner is an opaque name the seller chooses. It is not an email address or another personal detail.
+
+## The accounts API
+
+`Delivery API` is the HTTP form of `Delivery.Accounts`, declared once with http-router's `HTTP.Interface`: the server answers with it and a client on another host is built from it, `Delivery.Accounts(sending:)` or `Delivery.Accounts(over:)`.
+
+| Call | Request | Answer |
+|---|---|---|
+| `open` | `POST /accounts/{owner}`, with `?allowance=` when there is one | the credentials, as JSON: `token`, and `signing` with `current` and `next` |
+| `renew` | `PUT /accounts/{owner}/token` | the credentials, with the new token |
+| `usage` | `GET /accounts/{owner}/usage?from=&to=` | `{"attempts": …}` |
+
+- A moment travels as whole seconds since 1970; a fraction of a second is dropped.
+- A refusal is a status and `{"error": "…"}`: `notFound` is 404, `unreadable` is 400 with its text, `settled` is 409, `exhausted` is 429, `unavailable` is 503. A client reads every other refusal, and an answer it cannot read, as `unavailable`.
+- `Delivery.Accounts.answer(over:secret:)` is the answer for one caller: the party that sells the service. It reads the request's bearer token first and answers 401 with `{"error":"unauthorized"}` unless the token is the secret, compared in a time that does not depend on where they differ. An empty secret admits nobody. The client adds the secret itself, with http-client's `bearer(_:)`; it reads a 401 as `unavailable`.
+- A test sends every call through the answer in the same process and holds it equal to the store called directly, on two stores that make the same secrets.
+
+## The server
+
+`delivery-server`, the nested package, is the server leaf: it names the HTTP server and the database drivers, answers the QStash API under `/v2/`, the accounts API under `/accounts/` and `/health`, and runs the worker. Its README says what it reads from the environment.
 
 ## QStash over Delivery
 
@@ -41,7 +60,7 @@ Time is an input: every implementation takes `now`. The name of a new message is
 - `get` gives a message that waits, with QStash's member names and its moments in milliseconds. A message that was delivered, failed or cancelled is 404, as QStash removes a message that is done. `cancel` gives `{"cancelled": 1}`, and 404 for a message that is done or not there.
 - Who asks is not read here. The host reads the bearer token and builds `Messages` for that owner.
 
-No target runs a loop: a host calls `pass` on its own clock.
+No target of this package runs a loop: a host calls `pass` on its own clock, as the server leaf does.
 
 ## Limits
 
@@ -57,6 +76,8 @@ No target runs a loop: a host calls `pass` on its own clock.
 - A typed field that cannot be read, such as `Upstash-Delay: 10` without a unit, makes the request no publish, and the answer is 404 where QStash gives 400.
 - A publish puts an address after a fixed path, so the request's path holds `//`. In the run by hand, http-server's Hummingbird responder passed such a path on as it was sent; no kept test shows it.
 - The QStash answer was run once by hand against the SDK of Upstash itself (`@upstash/qstash` 2.13.0, on 12 December 2026), behind http-server's Hummingbird responder on macOS: publish, get, cancel and the refusal of a callback worked, and the SDK's `Receiver` verified the signature of an attempt and rejected another body. That run is not a kept test. The tests here send requests written as that SDK's source prints them.
+
+`Delivery.Laws.violations(of:)` in `Delivery Test Support` holds the laws of the store, those of `Delivery.Accounts` and `Delivery.Admission` included, for any database. This package runs them on SQLite; the server leaf runs them on PostgreSQL.
 
 ```bash
 swift test

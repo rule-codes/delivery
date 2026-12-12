@@ -1,5 +1,9 @@
+public import JSON
+public import JSON_Macros
+
 extension Delivery.Account {
-    public struct Credentials: Swift.Hashable, Swift.Sendable {
+    @Coded
+    public struct Credentials: JSON.Coded, Swift.Hashable, Swift.Sendable {
         public let token: Swift.String
         public let signing: Delivery.Account.Signing
 

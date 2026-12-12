@@ -7,3 +7,7 @@ extension Delivery {
         }
     }
 }
+
+extension Delivery.Owner: Swift.LosslessStringConvertible {
+    public var description: Swift.String { name }
+}

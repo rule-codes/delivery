@@ -2,6 +2,7 @@ import Byte
 public import Delivery
 import Delivery_Dispatch
 public import Delivery_Store
+import Synchronization
 import Time
 
 extension Delivery {
@@ -141,6 +142,85 @@ extension Delivery.Laws {
             ]
         )
         expect("a pass with nothing due makes no attempt", try await Delivery.Dispatch(queue: queue(1011), sender: sender).pass(limit: 10), [])
+        return violations + (try await accounts(of: store))
+    }
+}
+
+extension Delivery.Laws {
+    public static func accounts<Database>(
+        of store: Delivery.Store<Database>
+    ) async throws(Delivery.Refusal) -> [Violation] {
+        var violations: [Violation] = []
+        func expect(_ law: Swift.String, _ holds: Swift.Bool) {
+            if !holds { violations.append(.init(law: law, expected: "true", actual: "false")) }
+        }
+        let database = store.database
+        let day: Swift.Int64 = 86_400 * 30_000
+        let made = Mutex(0)
+        func accounts(_ seconds: Swift.Int64) -> Delivery.Accounts {
+            Delivery.Accounts(
+                database,
+                now: { moment(seconds) },
+                secret: {
+                    made.withLock {
+                        $0 += 1
+                        return "law_\($0)"
+                    }
+                }
+            )
+        }
+        func messages(_ seconds: Swift.Int64, _ owner: Delivery.Owner, name: Swift.String) -> Delivery.Messages {
+            Delivery.Messages(database, owner: owner, now: { moment(seconds) }, name: { .init(name) })
+        }
+        let admission = Delivery.Admission(database)
+        let (first, second, nobody) = (Delivery.Owner("law_first"), Delivery.Owner("law_second"), Delivery.Owner("law_nobody"))
+        let destination: Delivery.Destination
+        do throws(Delivery.Destination.Refusal) {
+            destination = try Delivery.Destination("https://example.com/hook")
+        } catch {
+            return [.init(law: "a public https address is a destination", expected: "no error", actual: "\(error)")]
+        }
+
+        let opened = try await accounts(day).open(owner: first, allowance: 1)
+        let signing = Delivery.Account.Signing(current: "law_2", next: "law_3")
+        expect("an opened account gets the token and the signing secrets that were made, in that order", opened == .init(token: "law_1", signing: signing))
+        expect("the account that holds a token is found by it", try await admission.holder(token: opened.token) == .init(owner: first, signing: signing, allowance: 1))
+        expect("an account is found by its owner", try await admission.account(owner: first) == .init(owner: first, signing: signing, allowance: 1))
+        expect("a token that no account holds finds none", await refusal { () async throws(Delivery.Refusal) in try await admission.holder(token: "law_none") } == .notFound)
+        expect("a signing secret is no token", await refusal { () async throws(Delivery.Refusal) in try await admission.holder(token: signing.current) } == .notFound)
+        expect("an owner without an account has none", await refusal { () async throws(Delivery.Refusal) in try await admission.account(owner: nobody) } == .notFound)
+        expect(
+            "an owner has one account",
+            await refusal { () async throws(Delivery.Refusal) in try await accounts(day).open(owner: first, allowance: nil) } == .unreadable("the account exists")
+        )
+        expect("a refused opening changes nothing", try await admission.holder(token: opened.token).allowance == 1)
+        _ = try await accounts(day).open(owner: second, allowance: nil)
+        expect("an account without an allowance has none", try await admission.account(owner: second).allowance == nil)
+
+        let renewed = try await accounts(day + 1).renew(owner: first)
+        expect("a renewed account gets a new token and keeps its signing secrets", renewed.token != opened.token && renewed.signing == signing)
+        expect("the token before a renewal holds no account", await refusal { () async throws(Delivery.Refusal) in try await admission.holder(token: opened.token) } == .notFound)
+        expect("the renewed token holds the account", try await admission.holder(token: renewed.token).owner == first)
+        expect("an owner without an account cannot renew", await refusal { () async throws(Delivery.Refusal) in try await accounts(day + 1).renew(owner: nobody) } == .notFound)
+
+        let span = (from: moment(day), to: moment(day + 86_400))
+        expect("an account with no attempt has used nothing", try await accounts(day + 2).usage(owner: first, from: span.from, to: span.to) == .init(attempts: 0))
+        let message = try await messages(day + 10, first, name: "law_m1").publish(draft: .init(destination: destination, limit: 2))
+        let queue = Delivery.Queue(database, now: { moment(day + 20) })
+        _ = try await queue.lease(limit: 100)
+        _ = try await queue.record(message: message.id, number: 1, outcome: .unreachable)
+        expect("one attempt is one unit of usage, a failed one included", try await accounts(day + 30).usage(owner: first, from: span.from, to: span.to) == .init(attempts: 1))
+        expect("usage is counted in its span only", try await accounts(day + 30).usage(owner: first, from: span.to, to: moment(day + 2 * 86_400)) == .init(attempts: 0))
+        expect("another owner's attempts are not counted", try await accounts(day + 30).usage(owner: second, from: span.from, to: span.to) == .init(attempts: 0))
+        expect(
+            "an account that used its allowance for the day cannot publish",
+            await refusal { () async throws(Delivery.Refusal) in try await messages(day + 40, first, name: "law_m2").publish(draft: .init(destination: destination)) } == .exhausted
+        )
+        expect("a refused publish is not kept", await refusal { () async throws(Delivery.Refusal) in try await messages(day + 40, first, name: "").message(id: .init("law_m2")) } == .notFound)
+        expect(
+            "the allowance is new on the next day",
+            await refusal { () async throws(Delivery.Refusal) in try await messages(day + 86_400, first, name: "law_m3").publish(draft: .init(destination: destination)) } == nil
+        )
         return violations
     }
 }
