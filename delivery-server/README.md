@@ -1,0 +1,65 @@
+# delivery-server
+
+The server leaf of delivery: one process that answers the QStash API and the accounts API over one database, and delivers the messages that are due. What delivery is, its contracts and its limits are in the root's README, one folder up.
+
+| Path | Who may ask | What answers |
+| --- | --- | --- |
+| `/v2/…` | A customer, with the bearer token of an account. | `QStash.API.answer(over:messages:now:)`: publish, get, cancel and keys, as Upstash QStash answers them. |
+| `/accounts/…` | The site that sells the service, with the shared secret as its bearer token. | `Delivery.Accounts.answer(over:secret:)`: open an account, renew its token, read its usage. Any other caller gets 401. |
+| `/health` | Anyone. | 200 while the database can be read, 503 when it cannot. `/health/live` answers 200 without reading it. |
+
+Every other path is 404. A request body is at most 1 MiB.
+
+- **The worker.** The process runs `Delivery.Dispatch.pass` in a loop beside the server: up to 16 messages a pass, the next pass at once while a pass is full, else after one second. A pass that the database refuses is tried again after one second and writes nothing; `/health` shows a database that cannot be read. SIGTERM ends the server and the worker together.
+- **Sending.** A message goes out through http-client's public client over the network transport and the system's resolver: no redirect is followed, no address that is not globally reachable is sent to, and an exchange gets 30 seconds. Each attempt is signed with the current signing key of the message's owner.
+- **Secrets.** A token and a signing key are 32 bytes from the operating system's random source (`Random.fill`, `arc4random` on Darwin and `getrandom` on Linux), written as 43 characters of Base64url. A message id is `msg_` and 18 such bytes. When the source fails, the call is refused as `unavailable`; nothing weaker is used.
+- **The log.** No secret is printed or logged: the server writes one line per request, with the path and without its query, and a failure names a variable, never its value. The destination of a publish can hold a secret in its path, so that line shows `/v2/publish/…`.
+- **One process.** Only one instance may run: two workers can both take a message (the root's README, under Limits).
+
+## Targets
+
+| Target | Holds |
+| --- | --- |
+| `Delivery Server` | The composition. `Delivery.Server.Command` reads the options and the environment and runs the server and the worker. `Delivery.Server.Served` migrates the database and holds the three answers and the dispatch. `Delivery.Server.Secret` makes secrets and message ids. |
+| `delivery-server` | The executable. |
+
+## Environment
+
+The server reads its options from its arguments, then from the words of `DELIVERY_FLAGS`, then from these variables.
+
+| Variable | Holds | Needed |
+| --- | --- | --- |
+| `DELIVERY_DATABASE_URI` | The database, a PostgreSQL address with its user and password. | This or the next. |
+| `POSTGRESQL_ADDON_URI` | The same, as Clever Cloud sets it for a linked add-on. | |
+| `DELIVERY_ACCOUNTS_SECRET` | The secret this server shares with the site that sells the service. That site sends it as the bearer token of every request under `/accounts/`. | Yes, with a PostgreSQL database. |
+| `PORT` | The port to listen on. | Set by the host; 8080 without it. |
+| `DELIVERY_FLAGS` | More arguments, such as `--bind`. | No. |
+
+An address read from the environment asks for TLS (`sslmode=require`) unless it names a mode of its own. The shared secret is read from the environment only, never from an argument.
+
+## Before the first release
+
+Nothing of this exists yet. Each is set by hand, once.
+
+1. A PostgreSQL database for delivery, and its address in `DELIVERY_DATABASE_URI` (or the host's own `POSTGRESQL_ADDON_URI`).
+2. `DELIVERY_ACCOUNTS_SECRET`: a long random text, the same value here and on the site that sells the service.
+3. `PORT`, if the host does not set it.
+4. One instance, and no more: the host must not scale the server out.
+5. The host's name and its DNS. `Release.Server.delivery` in `delivery-server-release` names `https://delivery.invalid/health` as the health address; that placeholder becomes the real address.
+6. The deployment folder `~/Developer/coenttb/rule-codes/deploy/delivery` with its `deploy.sh`, as the release expects it, and the right to push `ghcr.io/rule-codes/delivery-server`.
+
+## On this machine
+
+```sh
+swift run delivery-server --local /tmp/delivery.sqlite --port 8080
+```
+
+Without a database address the server keeps everything in SQLite: the file given with `--local`, else in memory. `DELIVERY_ACCOUNTS_SECRET` is then optional, and without it every request under `/accounts/` is refused.
+
+## Tests
+
+`swift test` runs the composition on SQLite in memory: an account opened through `/accounts/` publishes with its token through `/v2/publish/`, a pass sends the message signed to a client in the process, and the account's usage then reads one attempt. No test opens a socket or resolves a name. It also runs the store's laws (`Delivery.Laws.violations(of:)`, the accounts' laws included) on the Mac's PostgreSQL, the database `swift_postgresql_test`. Without a server at `localhost:5432` that suite is cancelled, not failed, so a green run then says nothing about PostgreSQL.
+
+## Release
+
+`./release.sh` runs `delivery-server-release`, in the package of that name in the server's folder (so a release starts without resolving the server's dependencies). It builds a static Linux binary, builds the image from `Dockerfile`, checks it on a throwaway PostgreSQL with the values in `Release.Server.Check.delivery` (both APIs answer 401 without a bearer token, the accounts API answers 200 with the check's own secret, another path 404), and deploys it. It has not been run: the list above comes first.

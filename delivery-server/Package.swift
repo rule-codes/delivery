@@ -1,0 +1,136 @@
+// swift-tools-version: 6.4
+
+import PackageDescription
+
+let package = Package(
+    name: "delivery-server",
+    platforms: [
+        .macOS(.v27),
+        .iOS(.v27),
+        .tvOS(.v27),
+        .watchOS(.v27),
+        .visionOS(.v27),
+    ],
+    products: [
+        .library(name: "Delivery Server", targets: ["Delivery Server"]),
+        .executable(name: "delivery-server", targets: ["delivery-server"]),
+    ],
+    dependencies: [
+        .package(name: "delivery", path: ".."),
+        .package(url: "https://github.com/rule-codes/http-server", branch: "main", traits: ["Hummingbird"]),
+        .package(url: "https://github.com/rule-codes/http-client", branch: "main", traits: ["AsyncHTTPClient", "Public"]),
+        .package(url: "https://github.com/rule-codes/http-router", branch: "main", traits: ["Interface", "JSON"]),
+        .package(url: "https://github.com/rule-codes/domain-name-system", branch: "main", traits: ["ISO_9945"]),
+        .package(url: "https://github.com/rule-codes/sqlite", branch: "main"),
+        .package(url: "https://github.com/rule-codes/postgresql", branch: "main", traits: ["PostgresNIO"]),
+        .package(url: "https://github.com/rule-codes/sql", branch: "main"),
+        .package(url: "https://github.com/rule-codes/iso-9075", branch: "main"),
+        .package(url: "https://github.com/rule-codes/iso-9945", branch: "main"),
+        .package(url: "https://github.com/rule-codes/kernel", branch: "main"),
+        .package(url: "https://github.com/rule-codes/random", branch: "main"),
+        .package(url: "https://github.com/rule-codes/command", branch: "main"),
+        .package(url: "https://github.com/rule-codes/environment", branch: "main"),
+        .package(url: "https://github.com/rule-codes/path", branch: "main"),
+        .package(url: "https://github.com/rule-codes/qstash", branch: "main"),
+        .package(url: "https://github.com/rule-codes/time", branch: "main"),
+        .package(url: "https://github.com/rule-codes/byte", branch: "main"),
+        .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ip-address", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-1035", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-4648", branch: "main"),
+        .package(url: "https://github.com/rule-codes/ietf-rfc-9110", branch: "main"),
+    ],
+    targets: [
+        .target(
+            name: "Delivery Server",
+            dependencies: [
+                .product(name: "Delivery", package: "delivery"),
+                .product(name: "Delivery API", package: "delivery"),
+                .product(name: "Delivery Dispatch", package: "delivery"),
+                .product(name: "Delivery HTTP Client", package: "delivery"),
+                .product(name: "Delivery QStash", package: "delivery"),
+                .product(name: "Delivery Store", package: "delivery"),
+                .product(name: "HTTP Server", package: "http-server"),
+                .product(name: "HTTP Server Hummingbird", package: "http-server"),
+                .product(name: "HTTP", package: "http-router"),
+                .product(name: "HTTP Router", package: "http-router"),
+                .product(name: "HTTP Client", package: "http-client"),
+                .product(name: "HTTP Client Network", package: "http-client"),
+                .product(name: "HTTP Client Public", package: "http-client"),
+                .product(name: "Domain Name System", package: "domain-name-system"),
+                .product(name: "Domain Name System ISO 9945", package: "domain-name-system"),
+                .product(name: "ISO 9945 Kernel Time", package: "iso-9945"),
+                .product(name: "Kernel Core", package: "kernel"),
+                .product(name: "Random", package: "random"),
+                .product(name: "Command", package: "command"),
+                .product(name: "Environment", package: "environment"),
+                .product(name: "Path", package: "path"),
+                .product(name: "QStash", package: "qstash"),
+                .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
+                .product(name: "SQL", package: "sql"),
+                .product(name: "SQL Migrations", package: "sql"),
+                .product(name: "SQLite", package: "sqlite"),
+                .product(name: "PostgreSQL", package: "postgresql"),
+                .product(name: "Time", package: "time"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
+                .product(name: "IETF RFC 4648", package: "ietf-rfc-4648"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+            ]
+        ),
+        .executableTarget(
+            name: "delivery-server",
+            dependencies: [
+                .target(name: "Delivery Server"),
+                .product(name: "Command", package: "command"),
+                .product(name: "Delivery", package: "delivery"),
+            ],
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-z", "-Xlinker", "stack-size=2097152"], .when(platforms: [.linux]))]
+        ),
+        .testTarget(
+            name: "Delivery Server Tests",
+            dependencies: [
+                .target(name: "Delivery Server"),
+                .product(name: "Delivery", package: "delivery"),
+                .product(name: "Delivery API", package: "delivery"),
+                .product(name: "Delivery Store", package: "delivery"),
+                .product(name: "Delivery Test Support", package: "delivery"),
+                .product(name: "PostgreSQL", package: "postgresql"),
+                .product(name: "PostgreSQL Test Support", package: "postgresql"),
+                .product(name: "SQLite", package: "sqlite"),
+                .product(name: "HTTP", package: "http-router"),
+                .product(name: "HTTP Router", package: "http-router"),
+                .product(name: "HTTP Router Interface", package: "http-router"),
+                .product(name: "HTTP Client", package: "http-client"),
+                .product(name: "HTTP Client Public", package: "http-client"),
+                .product(name: "HTTP Server", package: "http-server"),
+                .product(name: "HTTP Server Hummingbird", package: "http-server"),
+                .product(name: "Domain Name System", package: "domain-name-system"),
+                .product(name: "IP Address", package: "ip-address"),
+                .product(name: "IETF RFC 1035", package: "ietf-rfc-1035"),
+                .product(name: "IETF RFC 9110", package: "ietf-rfc-9110"),
+                .product(name: "QStash", package: "qstash"),
+                .product(name: "Time", package: "time"),
+                .product(name: "Byte", package: "byte"),
+                .product(name: "Cardinal", package: "cardinal"),
+            ]
+        ),
+    ],
+    swiftLanguageModes: [.v6]
+)
+
+for target in package.targets where ![.system, .binary, .plugin, .macro].contains(target.type) {
+    target.swiftSettings =
+        (target.swiftSettings ?? []) + [
+            .strictMemorySafety(),
+            .enableUpcomingFeature("ExistentialAny"),
+            .enableUpcomingFeature("InternalImportsByDefault"),
+            .enableUpcomingFeature("MemberImportVisibility"),
+            .enableUpcomingFeature("NonisolatedNonsendingByDefault"),
+            .enableUpcomingFeature("InferIsolatedConformances"),
+            .enableExperimentalFeature("Lifetimes"),
+            .treatAllWarnings(as: .error),
+        ]
+}
