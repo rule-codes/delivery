@@ -4,5 +4,6 @@ extension Delivery {
         case unreadable(Swift.String)
         case settled
         case unavailable
+        case exhausted
     }
 }

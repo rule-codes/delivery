@@ -1,0 +1,139 @@
+import Byte
+import Delivery
+import Delivery_Dispatch
+import Delivery_HTTP_Client
+import Delivery_QStash
+import Delivery_Store
+import Domain_Name_System
+import HTTP
+import HTTP_Client
+import HTTP_Client_Public
+import HTTP_Router
+import HTTP_Router_Interface
+import IETF_RFC_1035
+import IETF_RFC_3986
+import IETF_RFC_6585
+import IETF_RFC_9110
+import IP_Address
+import QStash
+import SQLite
+import Synchronization
+import Testing
+import Time
+
+@Suite(.timeLimit(.minutes(1))) struct `QStash.Account Tests` {
+    struct Stub: DNS.Resolver.`Protocol` {
+        struct Unknown: Swift.Error {}
+
+        func resolve(_ query: DNS.Query) async throws(Unknown) -> [IP.Address] {
+            guard query.name.name.lowercased() == "example.com" else { throw Unknown() }
+            return [.v4(IETF.RFC.`791`.IPv4.Address(Byte(bitPattern: 93), Byte(bitPattern: 184), Byte(bitPattern: 215), Byte(bitPattern: 14)))]
+        }
+    }
+
+    final class Sent: Swift.Sendable {
+        let requests = Mutex<[IETF.RFC.`9110`.Message.Request<[Byte]>]>([])
+    }
+
+    static func bytes(_ text: Swift.String) -> [Byte] { Swift.Array(text.utf8).map { Byte(bitPattern: $0) } }
+
+    static let moment = Time.Instant(secondsSinceUnixEpoch: 86_400 * 20_000 + 50)
+
+    static func publish(token: Swift.String?, body: Swift.String = "hello") throws -> HTTP.Router.Request {
+        var request = HTTP.Router.Request(method: .post, target: try HTTP.Target("/v2/publish/https://example.com/hook?a=b"), content: bytes(body))
+        if let token {
+            request.headers.append(HTTP.Field(name: .init(unchecked: "Authorization"), value: .init(unchecked: "Bearer \(token)")))
+        }
+        request.headers.append(HTTP.Field(name: .init(unchecked: "Upstash-Retries"), value: .init(unchecked: "0")))
+        return request
+    }
+
+    struct Service {
+        let accounts: Delivery.Accounts
+        let serve: @Sendable (HTTP.Router.Request) async -> HTTP.Router.Response
+        let dispatch: Delivery.Dispatch
+        let sent: Sent
+    }
+
+    static func service(status: IETF.RFC.`9110`.Status = .ok) async throws -> Service {
+        let database = try SQLite.Database()
+        try await Delivery.Store(database).install()
+        let now: @Sendable () -> Time.Instant = { moment }
+        let secrets = Mutex(0)
+        let names = Mutex(0)
+        let accounts = Delivery.Accounts(database, now: now) { secrets.withLock { $0 += 1; return "secret_\($0)" } }
+        let admission = Delivery.Admission(database)
+        let serve = QStash.API.answer(
+            over: admission,
+            messages: { owner in Delivery.Messages(database, owner: owner, now: now) { names.withLock { $0 += 1; return .init("msg_\($0)") } } },
+            now: now
+        )
+        let sent = Sent()
+        let client = HTTP.Client.Public(
+            client: .answered { request in
+                sent.requests.withLock { $0.append(request) }
+                return IETF.RFC.`9110`.Message.Response(status: status)
+            },
+            resolver: Stub(),
+            redirects: 0,
+            size: 0,
+            media: []
+        )
+        let sender = Delivery.Sender(over: client, signing: QStash.Signature.signing(over: admission, now: now))
+        return Service(accounts: accounts, serve: serve, dispatch: Delivery.Dispatch(queue: Delivery.Queue(database, now: now), sender: sender), sent: sent)
+    }
+
+    @Test func `a request without a token, or with an unknown one, is unauthorized, and nothing is kept`() async throws {
+        let service = try await Self.service()
+        _ = try await service.accounts.open(owner: .init("acct_1"), allowance: nil)
+        #expect(await service.serve(try Self.publish(token: nil)).status == .unauthorized)
+        let response = await service.serve(try Self.publish(token: "secret_9"))
+        #expect(response.status == .unauthorized)
+        #expect(response.content == Self.bytes(#"{"error":"unauthorized"}"#))
+        #expect(try await service.dispatch.pass(limit: 10).isEmpty)
+    }
+
+    @Test func `a publish with an account's token is sent signed with that account's current key, and counts as one attempt`() async throws {
+        let service = try await Self.service()
+        let first = try await service.accounts.open(owner: .init("acct_1"), allowance: nil)
+        let second = try await service.accounts.open(owner: .init("acct_2"), allowance: nil)
+        #expect(first.token != second.token)
+        #expect(await service.serve(try Self.publish(token: second.token)).status == .ok)
+        #expect(try await service.dispatch.pass(limit: 10).count == 1)
+        let request = try #require(service.sent.requests.withLock { $0.first })
+        let claims = QStash.Signature.Claims(destination: "https://example.com/hook?a=b", body: Self.bytes("hello"), moment: Self.moment.seconds, id: "msg_1.1")
+        let token = try #require(QStash.Signature(claims, key: .init(rawValue: second.signing.current))).token
+        #expect(request.headers[.init(unchecked: "Upstash-Signature")].map(\.description) == [token])
+        let day = Time.Instant(secondsSinceUnixEpoch: 86_400 * 20_000)
+        #expect(try await service.accounts.usage(owner: .init("acct_2"), from: day, to: day + .seconds(86_400)) == Delivery.Usage(attempts: 1))
+        #expect(try await service.accounts.usage(owner: .init("acct_1"), from: day, to: day + .seconds(86_400)) == Delivery.Usage(attempts: 0))
+        let keys = try await QStash.API(sending: { request in
+            var request = request
+            request.headers.append(HTTP.Field(name: .init(unchecked: "Authorization"), value: .init(unchecked: "Bearer \(second.token)")))
+            return await service.serve(request)
+        }).keys.get()
+        #expect(keys == QStash.Signature.Keys(current: .init(rawValue: second.signing.current), next: .init(rawValue: second.signing.next)))
+    }
+
+    @Test func `an account that used its allowance for the day is refused with 429`() async throws {
+        let service = try await Self.service()
+        let credentials = try await service.accounts.open(owner: .init("acct_1"), allowance: 1)
+        #expect(await service.serve(try Self.publish(token: credentials.token)).status == .ok)
+        #expect(try await service.dispatch.pass(limit: 10).count == 1)
+        let response = await service.serve(try Self.publish(token: credentials.token))
+        #expect(response.status == .tooManyRequests)
+        #expect(response.content == Self.bytes(#"{"error":"the daily message limit is reached"}"#))
+    }
+
+    @Test func `a renewed token replaces the old one, and the signing keys stay`() async throws {
+        let service = try await Self.service()
+        let opened = try await service.accounts.open(owner: .init("acct_1"), allowance: nil)
+        let renewed = try await service.accounts.renew(owner: .init("acct_1"))
+        #expect(renewed.token != opened.token)
+        #expect(renewed.signing == opened.signing)
+        #expect(await service.serve(try Self.publish(token: opened.token)).status == .unauthorized)
+        #expect(await service.serve(try Self.publish(token: renewed.token)).status == .ok)
+        await #expect(throws: Delivery.Refusal.unreadable("the account exists")) { try await service.accounts.open(owner: .init("acct_1"), allowance: nil) }
+        await #expect(throws: Delivery.Refusal.notFound) { try await service.accounts.renew(owner: .init("acct_9")) }
+    }
+}

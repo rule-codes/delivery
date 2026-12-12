@@ -61,6 +61,7 @@ extension Delivery.Store {
     ) throws(ISO.`9075`.Error) -> Decided<Delivery.Message> {
         guard draft.limit >= 1 else { return .refused(.unreadable("a message has at least one attempt")) }
         guard try Delivery.Message.Record.of(id).fetch.one(connection) == nil else { return .refused(.unavailable) }
+        guard try !exhausted(owner, at: moment, on: connection) else { return .refused(.exhausted) }
         let message = Delivery.Message(
             id: id,
             destination: draft.destination,

@@ -1,3 +1,10 @@
+TABLE "accounts"
+  "owner" TEXT NOT NULL
+  "token" TEXT NOT NULL
+  "current" TEXT NOT NULL
+  "next" TEXT NOT NULL
+  "allowance" INT
+  "opened" INT NOT NULL
 TABLE "attempts"
   "message" TEXT NOT NULL
   "number" INT NOT NULL

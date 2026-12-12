@@ -51,6 +51,25 @@ extension Delivery_Schema.Version1 {
                 """,
                 as: Void.self
             ),
+            #sql(
+                """
+                CREATE INDEX "attemptsByAt" ON "attempts" ("at")
+                """,
+                as: Void.self
+            ),
+            #sql(
+                """
+                CREATE TABLE "accounts" (
+                    "owner" TEXT NOT NULL PRIMARY KEY,
+                    "token" TEXT NOT NULL UNIQUE,
+                    "current" TEXT NOT NULL,
+                    "next" TEXT NOT NULL,
+                    "allowance" BIGINT,
+                    "opened" BIGINT NOT NULL
+                )
+                """,
+                as: Void.self
+            ),
         ]
     }
 }

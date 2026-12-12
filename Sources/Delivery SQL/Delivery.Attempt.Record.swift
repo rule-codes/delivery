@@ -69,3 +69,17 @@ extension Delivery.Attempt.Record {
         )
     }
 }
+
+extension Delivery.Attempt.Record {
+    /// The number of attempts made for `owner` from `start` up to `end`.
+    package static func used(by owner: Delivery.Owner, from start: Swift.Int, to end: Swift.Int) -> SQL.Expression<Swift.Int> {
+        #sql(
+            """
+            SELECT COUNT(*)
+            FROM \(Self.self) t JOIN \(Delivery.Message.Record.self) m ON m."id" = t."message"
+            WHERE m."owner" = \(bind: owner.name) AND t."at" >= \(bind: start) AND t."at" < \(bind: end)
+            """,
+            as: Swift.Int.self
+        )
+    }
+}

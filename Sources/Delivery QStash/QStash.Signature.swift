@@ -24,3 +24,21 @@ extension QStash.Signature {
         ]
     }
 }
+
+extension QStash.Signature {
+    /// The signing of a sender: each attempt is signed with the current key of the message's owner. An owner without
+    /// an account gives nothing, so the attempt is not sent.
+    public static func signing(
+        over admission: Delivery.Admission,
+        now: @escaping @Sendable () -> Time.Instant
+    ) -> @Sendable (Delivery.Message.Leased) async -> [Delivery.Header]? {
+        { leased in
+            do throws(Delivery.Refusal) {
+                let account = try await admission.account(owner: leased.owner)
+                return headers(for: leased, key: .init(rawValue: account.signing.current), moment: now())
+            } catch {
+                return nil
+            }
+        }
+    }
+}
