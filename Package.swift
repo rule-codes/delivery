@@ -192,9 +192,22 @@ let package = Package(
             ]
         ),
         .testTarget(
+            name: "Delivery Dispatch Tests",
+            dependencies: [
+                .target(name: "Delivery"),
+                .target(name: "Delivery Dispatch"),
+                .product(name: "Interface", package: "interface"),
+                .product(name: "Interface Test Support", package: "interface"),
+                .product(name: "Cardinal", package: "cardinal"),
+                .product(name: "Time", package: "time"),
+            ]
+        ),
+        .testTarget(
             name: "Delivery QStash Tests",
             dependencies: [
                 .target(name: "Delivery"),
+                .product(name: "Interface", package: "interface"),
+                .product(name: "Interface Test Support", package: "interface"),
                 .target(name: "Delivery Store"),
                 .target(name: "Delivery QStash"),
                 .target(name: "Delivery Dispatch"),
