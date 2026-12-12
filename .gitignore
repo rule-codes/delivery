@@ -4,6 +4,8 @@
 !/Package.swift
 !/README.md
 !/.gitignore
+!/LICENSE.md
+!/LICENSE-COMMERCIAL.md
 
 /Sources/**
 !/Sources/**/
