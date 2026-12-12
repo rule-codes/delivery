@@ -1,4 +1,5 @@
 public import Byte
+public import Cardinal
 public import Time
 
 extension Delivery.Message {
@@ -8,7 +9,7 @@ extension Delivery.Message {
         public let headers: [Delivery.Header]
         public let body: [Byte]
         public let due: Time.Instant?
-        public let limit: Swift.Int
+        public let limit: Cardinal
 
         public init(
             destination: Delivery.Destination,
@@ -16,7 +17,7 @@ extension Delivery.Message {
             headers: [Delivery.Header] = [],
             body: [Byte] = [],
             due: Time.Instant? = nil,
-            limit: Swift.Int = 4
+            limit: Cardinal = 4
         ) {
             self.destination = destination
             self.method = method

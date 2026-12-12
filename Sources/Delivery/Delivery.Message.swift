@@ -1,4 +1,5 @@
 public import Byte
+public import Cardinal
 public import Time
 
 extension Delivery {
@@ -9,7 +10,7 @@ extension Delivery {
         public let headers: [Delivery.Header]
         public let body: [Byte]
         public let due: Time.Instant
-        public let limit: Swift.Int
+        public let limit: Cardinal
         public let accepted: Time.Instant
         public let cancelled: Time.Instant?
 
@@ -20,7 +21,7 @@ extension Delivery {
             headers: [Delivery.Header],
             body: [Byte],
             due: Time.Instant,
-            limit: Swift.Int,
+            limit: Cardinal,
             accepted: Time.Instant,
             cancelled: Time.Instant?
         ) {

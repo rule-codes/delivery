@@ -1,3 +1,4 @@
+package import Cardinal
 public import Delivery
 public import SQL
 import SQL_Macros
@@ -12,12 +13,12 @@ extension Delivery.Account {
         public let allowance: Swift.Int?
         public let opened: Swift.Int
 
-        package init(owner: Delivery.Owner, token: Swift.String, signing: Delivery.Account.Signing, allowance: Swift.Int?, opened: Swift.Int) {
+        package init(owner: Delivery.Owner, token: Swift.String, signing: Delivery.Account.Signing, allowance: Cardinal?, opened: Swift.Int) {
             self.owner = owner.name
             self.token = token
             self.current = signing.current
             self.next = signing.next
-            self.allowance = allowance
+            self.allowance = allowance.map(Swift.Int.init(clamping:))
             self.opened = opened
         }
     }
@@ -25,7 +26,7 @@ extension Delivery.Account {
 
 extension Delivery.Account {
     package init(_ record: Record) {
-        self.init(owner: .init(record.owner), signing: .init(current: record.current, next: record.next), allowance: record.allowance)
+        self.init(owner: .init(record.owner), signing: .init(current: record.current, next: record.next), allowance: record.allowance.map { Cardinal(Swift.UInt(clamping: $0)) })
     }
 }
 

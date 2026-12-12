@@ -8,7 +8,6 @@ import HTTP_Router_Interface
 import IETF_RFC_3986
 import IETF_RFC_9110
 import QStash
-import QStash_Test_Support
 import SQLite
 import Testing
 import Time
@@ -110,8 +109,8 @@ import Time
         #expect(
             message
                 == QStash.Message(
-                    messageId: "msg_1",
-                    url: "https://example.com/hook",
+                    id: "msg_1",
+                    destination: "https://example.com/hook",
                     method: "POST",
                     header: ["X-Customer": ["c1"]],
                     body: "{}",

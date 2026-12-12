@@ -1,8 +1,10 @@
+public import Cardinal
+
 extension Delivery {
     public struct Usage: Swift.Hashable, Swift.Sendable {
-        public let attempts: Swift.Int
+        public let attempts: Cardinal
 
-        public init(attempts: Swift.Int) {
+        public init(attempts: Cardinal) {
             self.attempts = attempts
         }
     }

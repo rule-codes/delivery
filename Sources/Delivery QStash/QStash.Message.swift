@@ -13,13 +13,13 @@ extension QStash.Message {
         }
         let text = Swift.String(validating: message.body.map(\.bitPattern), as: Swift.UTF8.self)
         self.init(
-            messageId: .init(rawValue: message.id.text),
-            url: message.destination.uri.value,
+            id: .init(rawValue: message.id.text),
+            destination: .init(rawValue: message.destination.uri.value),
             method: message.method.rawValue,
             header: header,
             body: text,
-            bodyBase64: text == nil ? Swift.String.base64(message.body) : nil,
-            maxRetries: message.limit - 1,
+            base64: text == nil ? Swift.String.base64(message.body) : nil,
+            maxRetries: message.limit.subtract.saturating(1),
             notBefore: message.due.seconds * 1000,
             createdAt: message.accepted.seconds * 1000
         )

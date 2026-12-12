@@ -1,4 +1,5 @@
 import Byte
+import Cardinal
 public import Delivery
 import IETF_RFC_3986
 import IETF_RFC_4648
@@ -29,7 +30,7 @@ extension Delivery.Message {
             headers = message.headers.map { "\($0.name): \($0.value)" }.joined(separator: "\n")
             body = Swift.String.base64(message.body)
             due = Swift.Int(message.due.seconds)
-            attempts = message.limit
+            attempts = Swift.Int(clamping: message.limit)
             accepted = Swift.Int(message.accepted.seconds)
             cancelled = message.cancelled.map { Swift.Int($0.seconds) }
             lease = 0
@@ -50,7 +51,7 @@ extension Delivery.Message {
             },
             body: [Byte](base64Encoded: record.body) ?? [],
             due: .init(secondsSinceUnixEpoch: Swift.Int64(record.due)),
-            limit: record.attempts,
+            limit: Cardinal(Swift.UInt(clamping: record.attempts)),
             accepted: .init(secondsSinceUnixEpoch: Swift.Int64(record.accepted)),
             cancelled: record.cancelled.map { .init(secondsSinceUnixEpoch: Swift.Int64($0)) }
         )
@@ -62,34 +63,22 @@ extension Delivery.Message.Record {
         Self.where { $0.id.eq(id.text) }
     }
 
-    package static func due(at now: Swift.Int, limit: Swift.Int) -> SQL.Expression<Self> {
-        #sql(
-            """
-            SELECT m."id", m."owner", m."destination", m."method", m."headers", m."body", m."due", m."attempts", m."accepted", m."cancelled", m."lease"
-            FROM \(Self.self) m
-            WHERE m."cancelled" IS NULL AND m."lease" <= \(bind: now)
-            AND NOT EXISTS (SELECT 1 FROM \(Delivery.Attempt.Record.self) a WHERE a."message" = m."id" AND a."next" IS NULL)
-            AND COALESCE((SELECT MAX(a."next") FROM \(Delivery.Attempt.Record.self) a WHERE a."message" = m."id"), m."due") <= \(bind: now)
-            ORDER BY m."due", m."id"
-            LIMIT \(bind: limit)
-            """,
-            as: Self.self
-        )
+    package static func due(at now: Swift.Int, limit: Swift.Int) -> SQL.SelectOf<Self> {
+        Self.where { message in
+            message.cancelled.is(nil) && message.lease <= now
+                && !Delivery.Attempt.Record.where { $0.message.eq(message.id) && $0.next.is(nil) }.exists()
+                && (Delivery.Attempt.Record.where { $0.message.eq(message.id) }.select { $0.next.max() } ?? message.due) <= now
+        }
+        .order { ($0.due, $0.id) }
+        .limit(limit)
     }
 
-    package static func failed(of owner: Delivery.Owner) -> SQL.Expression<Self> {
-        #sql(
-            """
-            SELECT m."id", m."owner", m."destination", m."method", m."headers", m."body", m."due", m."attempts", m."accepted", m."cancelled", m."lease"
-            FROM \(Self.self) m
-            WHERE m."owner" = \(bind: owner.name)
-            AND EXISTS (
-                SELECT 1 FROM \(Delivery.Attempt.Record.self) a
-                WHERE a."message" = m."id" AND a."next" IS NULL AND (a."status" IS NULL OR a."status" < 200 OR a."status" >= 300)
-            )
-            """,
-            as: Self.self
-        )
+    package static func failed(of owner: Delivery.Owner) -> SQL.Where<Self> {
+        Self.where { message in
+            message.owner.eq(owner.name)
+                && Delivery.Attempt.Record.where { $0.message.eq(message.id) && $0.next.is(nil) && ($0.status.is(nil) || $0.status < Swift.Int?.some(200) || $0.status >= Swift.Int?.some(300)) }
+                    .exists()
+        }
     }
 
     package static func leasing(_ id: Swift.String, until: Swift.Int) -> some SQL.Statement<()> {

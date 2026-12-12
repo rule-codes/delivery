@@ -1,9 +1,11 @@
+public import Cardinal
+
 extension Delivery {
     public struct Backoff: Swift.Hashable, Swift.Sendable {
-        public let first: Swift.Int
-        public let ceiling: Swift.Int
+        public let first: Cardinal
+        public let ceiling: Cardinal
 
-        public init(first: Swift.Int, ceiling: Swift.Int) {
+        public init(first: Cardinal, ceiling: Cardinal) {
             self.first = first
             self.ceiling = ceiling
         }
@@ -13,11 +15,11 @@ extension Delivery {
 extension Delivery.Backoff {
     public static let standard = Self(first: 10, ceiling: 3600)
 
-    public static func delay(after number: Swift.Int, in backoff: Self) -> Swift.Int {
-        var delay = Swift.max(backoff.first, 0)
-        var made = 1
+    public static func delay(after number: Cardinal, in backoff: Self) -> Cardinal {
+        var delay = backoff.first
+        var made: Cardinal = 1
         while made < number, delay < backoff.ceiling {
-            delay *= 2
+            delay += delay
             made += 1
         }
         return Swift.min(delay, backoff.ceiling)

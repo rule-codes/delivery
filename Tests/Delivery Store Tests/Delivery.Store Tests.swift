@@ -6,7 +6,7 @@ import Testing
 
 @Suite(.timeLimit(.minutes(1))) struct `Delivery.Store Tests` {
     @Test func `delivery keeps its laws on SQLite`() async throws {
-        let violations = try await Delivery.Laws.violations(of: try SQLite.Database())
+        let violations = try await Delivery.Laws.violations(of: Delivery.Store(try SQLite.Database()))
         #expect(violations == [])
     }
 }

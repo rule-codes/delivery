@@ -6,8 +6,8 @@ extension Delivery.Attempt {
 }
 
 extension Delivery.Attempt.Outcome {
-    public var delivered: Swift.Bool {
-        switch self {
+    public static func delivered(_ outcome: Self) -> Swift.Bool {
+        switch outcome {
         case .answered(let status): (200..<300).contains(status)
         case .unreachable: false
         }

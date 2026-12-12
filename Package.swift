@@ -24,6 +24,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/rule-codes/interface", branch: "main"),
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
+        .package(url: "https://github.com/rule-codes/cardinal", branch: "main"),
         .package(url: "https://github.com/rule-codes/byte", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-3986", branch: "main"),
         .package(url: "https://github.com/rule-codes/ietf-rfc-4007", branch: "main"),
@@ -48,6 +49,7 @@ let package = Package(
             dependencies: [
                 .product(name: "Interface", package: "interface"),
                 .product(name: "Time", package: "time"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Byte", package: "byte"),
                 .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
                 .product(name: "IETF RFC 4007", package: "ietf-rfc-4007"),
@@ -58,6 +60,7 @@ let package = Package(
             name: "Delivery SQL",
             dependencies: [
                 .target(name: "Delivery"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "SQL", package: "sql"),
                 .product(name: "SQL Macros", package: "sql"),
                 .product(name: "Time", package: "time"),
@@ -80,6 +83,7 @@ let package = Package(
             name: "Delivery Store",
             dependencies: [
                 .target(name: "Delivery"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .target(name: "Delivery SQL"),
                 .target(name: "Delivery Schema"),
                 .product(name: "FIPS 180-4", package: "nist-fips-180-4"),
@@ -131,6 +135,7 @@ let package = Package(
             name: "Delivery QStash",
             dependencies: [
                 .target(name: "Delivery"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "QStash", package: "qstash"),
                 .product(name: "HTTP", package: "http-router"),
                 .product(name: "HTTP Router", package: "http-router"),
@@ -158,7 +163,6 @@ let package = Package(
                 .product(name: "IETF RFC 1035", package: "ietf-rfc-1035"),
                 .product(name: "Domain Name System", package: "domain-name-system"),
                 .product(name: "QStash", package: "qstash"),
-                .product(name: "QStash Test Support", package: "qstash"),
                 .product(name: "IETF RFC 3986", package: "ietf-rfc-3986"),
                 .product(name: "HTTP", package: "http-router"),
                 .product(name: "HTTP Router", package: "http-router"),
@@ -175,9 +179,6 @@ let package = Package(
                 .target(name: "Delivery"),
                 .target(name: "Delivery Store"),
                 .target(name: "Delivery Dispatch"),
-                .product(name: "ISO 9075 Call-Level Interface", package: "iso-9075"),
-                .product(name: "SQL", package: "sql"),
-                .product(name: "SQL Migrations", package: "sql"),
                 .product(name: "Time", package: "time"),
                 .product(name: "Byte", package: "byte"),
             ]
@@ -186,6 +187,7 @@ let package = Package(
             name: "Delivery Tests",
             dependencies: [
                 .target(name: "Delivery"),
+                .product(name: "Cardinal", package: "cardinal"),
                 .product(name: "Time", package: "time"),
             ]
         ),

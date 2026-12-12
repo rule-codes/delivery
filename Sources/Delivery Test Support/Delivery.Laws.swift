@@ -1,10 +1,7 @@
 import Byte
 public import Delivery
 import Delivery_Dispatch
-import Delivery_Store
-public import ISO_9075_Call_Level_Interface
-import SQL
-import SQL_Migrations
+public import Delivery_Store
 import Time
 
 extension Delivery {
@@ -14,8 +11,8 @@ extension Delivery {
 extension Delivery.Laws {
     static func moment(_ seconds: Swift.Int64) -> Time.Instant { .init(secondsSinceUnixEpoch: seconds) }
 
-    static func refusal<Value>(_ ask: () async throws(Delivery.Refusal) -> Value) async -> Delivery.Refusal? {
-        do throws(Delivery.Refusal) {
+    static func refusal<Value, Failure: Swift.Error>(_ ask: () async throws(Failure) -> Value) async -> Failure? {
+        do throws(Failure) {
             _ = try await ask()
             return nil
         } catch {
@@ -23,19 +20,18 @@ extension Delivery.Laws {
         }
     }
 
-    public static func violations<Database: ISO.`9075`.Database>(
-        of database: Database
+    public static func violations<Database>(
+        of store: Delivery.Store<Database>
     ) async throws(Delivery.Refusal) -> [Violation] {
         var violations: [Violation] = []
         func expect<Value: Swift.Equatable>(_ law: Swift.String, _ actual: Value, _ expected: Value) {
             if actual != expected { violations.append(.init(law: law, expected: "\(expected)", actual: "\(actual)")) }
         }
-        let store = Delivery.Store(database)
-        do throws(SQL.Migrator<Database>.Error) {
-            try await store.install()
-            try await store.install()
-        } catch {
-            return [.init(law: "the schema installs, twice as once", expected: "no error", actual: "\(error)")]
+        let database = store.database
+        for _ in 1...2 {
+            if let error = await refusal(store.install) {
+                return [.init(law: "the schema installs, twice as once", expected: "no error", actual: "\(error)")]
+            }
         }
         let backoff = Delivery.Backoff(first: 10, ceiling: 25)
         func messages(_ seconds: Swift.Int64, _ owner: Swift.String = "a", name: Swift.String = "") -> Delivery.Messages {

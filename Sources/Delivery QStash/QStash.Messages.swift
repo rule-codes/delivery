@@ -1,4 +1,5 @@
 import Byte
+import Cardinal
 public import Delivery
 import HTTP
 import IETF_RFC_9110
@@ -15,7 +16,7 @@ extension QStash.Messages {
                 guard (input.retries?.count ?? 0) <= QStash.Unserved.retries else {
                     throw .refused(QStash.Error(error: "Upstash-Retries is over \(QStash.Unserved.retries)"), .badRequest)
                 }
-                guard (input.delay?.seconds ?? 0) <= QStash.Unserved.delay else {
+                guard input.delay.map({ Swift.Int(clamping: $0.seconds) }) ?? 0 <= QStash.Unserved.delay else {
                     throw .refused(QStash.Error(error: "Upstash-Delay is over \(QStash.Unserved.delay) seconds"), .badRequest)
                 }
                 guard (input.notBefore?.seconds ?? 0) <= QStash.Unserved.moment else {
@@ -31,14 +32,14 @@ extension QStash.Messages {
                 let forward = input.forward.map { Delivery.Header(name: $0.name.description, value: $0.value.text) }
                 let due =
                     input.notBefore.map { Time.Instant(secondsSinceUnixEpoch: Swift.Int64($0.seconds)) }
-                    ?? input.delay.map { now() + .seconds($0.seconds) }
+                    ?? input.delay.map { now() + .seconds(Swift.Int(clamping: $0.seconds)) }
                 let draft = Delivery.Message.Draft(
                     destination: destination,
                     method: Delivery.Method(rawValue: (input.method ?? .post).description) ?? .post,
                     headers: type + forward,
                     body: input.body,
                     due: due,
-                    limit: (input.retries?.count ?? 3) + 1
+                    limit: Cardinal(Swift.UInt(clamping: (input.retries?.count ?? 3) + 1))
                 )
                 do throws(Delivery.Refusal) {
                     return QStash.Published(messageId: .init(rawValue: try await messages.publish(draft: draft).id.text))

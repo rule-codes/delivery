@@ -13,7 +13,7 @@ extension Delivery.Message.Standing {
     public init(of message: Delivery.Message, after attempts: [Delivery.Attempt]) {
         let last = attempts.max { $0.number < $1.number }
         self =
-            if let last, last.outcome.delivered {
+            if let last, Delivery.Attempt.Outcome.delivered(last.outcome) {
                 .delivered(at: last.at)
             } else if let cancelled = message.cancelled {
                 .cancelled(at: cancelled)

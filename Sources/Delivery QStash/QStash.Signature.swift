@@ -20,7 +20,7 @@ extension QStash.Signature {
         return [
             Delivery.Header(name: "Upstash-Signature", value: signature.token),
             Delivery.Header(name: "Upstash-Message-Id", value: message.id.text),
-            Delivery.Header(name: "Upstash-Retried", value: "\(leased.number - 1)"),
+            Delivery.Header(name: "Upstash-Retried", value: "\(leased.number.subtract.saturating(1))"),
         ]
     }
 }

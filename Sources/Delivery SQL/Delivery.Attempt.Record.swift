@@ -1,3 +1,4 @@
+import Cardinal
 public import Delivery
 public import SQL
 import SQL_Macros
@@ -14,7 +15,7 @@ extension Delivery.Attempt {
 
         package init(_ attempt: Delivery.Attempt) {
             message = attempt.message.text
-            number = attempt.number
+            number = Swift.Int(clamping: attempt.number)
             at = Swift.Int(attempt.at.seconds)
             switch attempt.outcome {
             case .answered(let status): self.status = status
@@ -29,7 +30,7 @@ extension Delivery.Attempt {
     package init(_ record: Record) {
         self.init(
             message: .init(record.message),
-            number: record.number,
+            number: Cardinal(Swift.UInt(clamping: record.number)),
             at: .init(secondsSinceUnixEpoch: Swift.Int64(record.at)),
             outcome: record.status.map { .answered(status: $0) } ?? .unreachable,
             next: record.next.map { .init(secondsSinceUnixEpoch: Swift.Int64($0)) }
@@ -42,43 +43,29 @@ extension Delivery.Attempt.Record {
         Self.where { $0.message.eq(message.text) }
     }
 
-    package static func due(at now: Swift.Int) -> SQL.Expression<Self> {
-        #sql(
-            """
-            SELECT t."message", t."number", t."at", t."status", t."next"
-            FROM \(Self.self) t JOIN \(Delivery.Message.Record.self) m ON m."id" = t."message"
-            WHERE m."cancelled" IS NULL AND m."lease" <= \(bind: now)
-            AND NOT EXISTS (SELECT 1 FROM \(Self.self) a WHERE a."message" = m."id" AND a."next" IS NULL)
-            """,
-            as: Self.self
-        )
+    package static func due(at now: Swift.Int) -> some SQL.Statement<Self> {
+        Self.join(Delivery.Message.Record.all) { $0.message.eq($1.id) }
+            .where { _, message in
+                message.cancelled.is(nil) && message.lease <= now
+                    && !Self.where { $0.message.eq(message.id) && $0.next.is(nil) }.exists()
+            }
+            .select { attempt, _ in attempt }
     }
 
-    package static func failed(of owner: Delivery.Owner) -> SQL.Expression<Self> {
-        #sql(
-            """
-            SELECT t."message", t."number", t."at", t."status", t."next"
-            FROM \(Self.self) t JOIN \(Delivery.Message.Record.self) m ON m."id" = t."message"
-            WHERE m."owner" = \(bind: owner.name)
-            AND EXISTS (
-                SELECT 1 FROM \(Self.self) a
-                WHERE a."message" = m."id" AND a."next" IS NULL AND (a."status" IS NULL OR a."status" < 200 OR a."status" >= 300)
-            )
-            """,
-            as: Self.self
-        )
+    package static func failed(of owner: Delivery.Owner) -> some SQL.Statement<Self> {
+        Self.join(Delivery.Message.Record.all) { $0.message.eq($1.id) }
+            .where { _, message in
+                message.owner.eq(owner.name)
+                    && Self.where { $0.message.eq(message.id) && $0.next.is(nil) && ($0.status.is(nil) || $0.status < Swift.Int?.some(200) || $0.status >= Swift.Int?.some(300)) }.exists()
+            }
+            .select { attempt, _ in attempt }
     }
 }
 
 extension Delivery.Attempt.Record {
-    package static func used(by owner: Delivery.Owner, from start: Swift.Int, to end: Swift.Int) -> SQL.Expression<Swift.Int> {
-        #sql(
-            """
-            SELECT COUNT(*)
-            FROM \(Self.self) t JOIN \(Delivery.Message.Record.self) m ON m."id" = t."message"
-            WHERE m."owner" = \(bind: owner.name) AND t."at" >= \(bind: start) AND t."at" < \(bind: end)
-            """,
-            as: Swift.Int.self
-        )
+    package static func used(by owner: Delivery.Owner, from start: Swift.Int, to end: Swift.Int) -> some SQL.Statement<Swift.Int> {
+        Self.join(Delivery.Message.Record.all) { $0.message.eq($1.id) }
+            .where { attempt, message in message.owner.eq(owner.name) && attempt.at >= start && attempt.at < end }
+            .count()
     }
 }
