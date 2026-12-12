@@ -211,7 +211,7 @@ extension Delivery.Laws {
 
         let span = (from: moment(day), to: moment(day + 86_400))
         expect("an account with no attempt has used nothing", try await accounts(day + 2).usage(owner: first, from: span.from, to: span.to) == .init(attempts: 0))
-        let message = try await messages(day + 10, first, name: "law_m1").publish(draft: .init(destination: destination, limit: 2))
+        let message = try await messages(day + 10, first, name: "law_m1").publish(draft: .init(destination: destination, limit: 1))
         let queue = Delivery.Queue(database, now: { moment(day + 20) })
         _ = try await queue.lease(limit: 100)
         _ = try await queue.record(message: message.id, number: 1, outcome: .unreachable)

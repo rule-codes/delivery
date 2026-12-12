@@ -81,6 +81,14 @@ extension Delivery.Message.Record {
         }
     }
 
+    package static func waiting(of owner: Delivery.Owner) -> some SQL.Statement<Swift.Int> {
+        Self.where { message in
+            message.owner.eq(owner.name) && message.cancelled.is(nil)
+                && !Delivery.Attempt.Record.where { $0.message.eq(message.id) && $0.next.is(nil) }.exists()
+        }
+        .count()
+    }
+
     package static func leasing(_ id: Swift.String, until: Swift.Int) -> some SQL.Statement<()> {
         Self.where { $0.id.eq(id) }.update { $0.lease = #bind(until) }
     }

@@ -21,6 +21,9 @@ extension Delivery.Ledger.Exhausted: SQL.Transaction {
         let used = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) -> Swift.Int? in
             try Delivery.Attempt.Record.used(by: owner, from: start, to: start + Delivery.Ledger.day).fetch.one(connection)
         }
-        return used ?? 0 >= allowance
+        let waiting = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) -> Swift.Int? in
+            try Delivery.Message.Record.waiting(of: owner).fetch.one(connection)
+        }
+        return (used ?? 0) + (waiting ?? 0) >= allowance
     }
 }

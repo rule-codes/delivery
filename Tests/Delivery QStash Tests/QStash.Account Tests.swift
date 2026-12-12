@@ -137,6 +137,16 @@ import Time
         #expect(response.content == Self.bytes(#"{"error":"the daily message limit is reached"}"#))
     }
 
+    @Test func `messages still waiting count against the allowance, so a burst before the first attempt is refused at it`() async throws {
+        let service = try await Self.service(status: .internalServerError)
+        let credentials = try await service.accounts.open(owner: .init("acct_1"), allowance: 2)
+        #expect(await service.serve(try Self.publish(token: credentials.token)).status == .ok)
+        #expect(await service.serve(try Self.publish(token: credentials.token)).status == .ok)
+        #expect(await service.serve(try Self.publish(token: credentials.token)).status == .tooManyRequests)
+        #expect(try await service.dispatch.pass(limit: 10).count == 2)
+        #expect(await service.serve(try Self.publish(token: credentials.token)).status == .tooManyRequests)
+    }
+
     @Test func `a renewed token replaces the old one, and the signing keys stay`() async throws {
         let service = try await Self.service()
         let opened = try await service.accounts.open(owner: .init("acct_1"), allowance: nil)
