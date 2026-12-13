@@ -156,17 +156,12 @@ extension Delivery.Laws {
         }
         let database = store.database
         let day: Swift.Int64 = 86_400 * 30_000
-        let made = Mutex(0)
+        let made = Atomic(0)
         func accounts(_ seconds: Swift.Int64) -> Delivery.Accounts {
             Delivery.Accounts(
                 database,
                 now: { moment(seconds) },
-                secret: {
-                    made.withLock {
-                        $0 += 1
-                        return "law_\($0)"
-                    }
-                }
+                secret: { "law_\(made.add(1, ordering: .relaxed).newValue)" }
             )
         }
         func messages(_ seconds: Swift.Int64, _ owner: Delivery.Owner, name: Swift.String) -> Delivery.Messages {
