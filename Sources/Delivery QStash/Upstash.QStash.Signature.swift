@@ -1,22 +1,23 @@
 public import Delivery
 import IETF_RFC_3986
-public import QStash
 public import Time
+public import Upstash
+public import Upstash_QStash
 
-extension QStash.Signature {
+extension Upstash.QStash.Signature {
     public static func headers(
         for leased: Delivery.Message.Leased,
-        key: QStash.Signature.Key,
+        key: Upstash.QStash.Signature.Key,
         moment: Time.Instant
     ) -> [Delivery.Header]? {
         let message = leased.message
-        let claims = QStash.Signature.Claims(
+        let claims = Upstash.QStash.Signature.Claims(
             destination: message.destination.uri.value,
             body: message.body,
             moment: moment.seconds,
             id: "\(message.id.text).\(leased.number)"
         )
-        guard let signature = QStash.Signature(claims, key: key) else { return nil }
+        guard let signature = Upstash.QStash.Signature(claims, key: key) else { return nil }
         return [
             Delivery.Header(name: "Upstash-Signature", value: signature.token),
             Delivery.Header(name: "Upstash-Message-Id", value: message.id.text),
@@ -25,7 +26,7 @@ extension QStash.Signature {
     }
 }
 
-extension QStash.Signature {
+extension Upstash.QStash.Signature {
     public static func signing(
         over admission: Delivery.Admission,
         now: @escaping @Sendable () -> Time.Instant

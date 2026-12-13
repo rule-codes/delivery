@@ -7,12 +7,13 @@ import HTTP_Router
 import HTTP_Router_Interface
 import IETF_RFC_3986
 import IETF_RFC_9110
-import QStash
 import SQLite
 import Testing
 import Time
+import Upstash
+import Upstash_QStash
 
-@Suite(.timeLimit(.minutes(1))) struct `QStash.API Tests` {
+@Suite(.timeLimit(.minutes(1))) struct `Upstash.QStash.API Tests` {
     static func bytes(_ text: Swift.String) -> [Byte] { Swift.Array(text.utf8).map { Byte(bitPattern: $0) } }
 
     static func field(_ name: Swift.String, _ value: Swift.String) -> HTTP.Field {
@@ -33,10 +34,10 @@ import Time
     static func service(owner: Swift.String = "a", on database: SQLite.Database) -> (Delivery.Messages, @Sendable (HTTP.Router.Request) async -> HTTP.Router.Response) {
         let now: @Sendable () -> Time.Instant = { .init(secondsSinceUnixEpoch: 1000) }
         let messages = Delivery.Messages(database, owner: .init(owner), now: now, name: { .init("msg_1") })
-        return (messages, QStash.API.served(QStash.API(over: messages, keys: keys, now: now)))
+        return (messages, Upstash.QStash.API.served(Upstash.QStash.API(over: messages, keys: keys, now: now)))
     }
 
-    static let keys = QStash.Signature.Keys(current: "sig_current", next: "sig_next")
+    static let keys = Upstash.QStash.Signature.Keys(current: "sig_current", next: "sig_next")
 
     static func database() async throws -> SQLite.Database {
         let database = try SQLite.Database()
@@ -104,11 +105,11 @@ import Time
     @Test func `a waiting message is read as QStash gives it, and a cancelled one is not found`() async throws {
         let (_, serve) = Self.service(on: try await Self.database())
         _ = await serve(try Self.publish("/v2/publish/https://example.com/hook", [("Upstash-Forward-X-Customer", "c1"), ("Upstash-Retries", "2")]))
-        let client = QStash.API(sending: serve)
+        let client = Upstash.QStash.API(sending: serve)
         let message = try await client.messages.get(id: "msg_1")
         #expect(
             message
-                == QStash.Message(
+                == Upstash.QStash.Message(
                     id: "msg_1",
                     destination: "https://example.com/hook",
                     method: "POST",
@@ -119,11 +120,11 @@ import Time
                     createdAt: 1_000_000
                 )
         )
-        #expect(try await client.messages.cancel(id: "msg_1") == QStash.Cancelled(cancelled: 1))
-        await #expect(throws: QStash.Failure.refused(QStash.Error(error: "message not found"), .notFound)) {
+        #expect(try await client.messages.cancel(id: "msg_1") == Upstash.QStash.Cancelled(cancelled: 1))
+        await #expect(throws: Upstash.QStash.Failure.refused(Upstash.QStash.Error(error: "message not found"), .notFound)) {
             try await client.messages.get(id: "msg_1")
         }
-        await #expect(throws: QStash.Failure.refused(QStash.Error(error: "message not found"), .notFound)) {
+        await #expect(throws: Upstash.QStash.Failure.refused(Upstash.QStash.Error(error: "message not found"), .notFound)) {
             try await client.messages.cancel(id: "msg_9")
         }
     }
@@ -133,14 +134,14 @@ import Time
         let (_, serve) = Self.service(owner: "a", on: database)
         _ = await serve(try Self.publish("/v2/publish/https://example.com/hook"))
         let (_, other) = Self.service(owner: "b", on: database)
-        await #expect(throws: QStash.Failure.refused(QStash.Error(error: "message not found"), .notFound)) {
-            try await QStash.API(sending: other).messages.get(id: "msg_1")
+        await #expect(throws: Upstash.QStash.Failure.refused(Upstash.QStash.Error(error: "message not found"), .notFound)) {
+            try await Upstash.QStash.API(sending: other).messages.get(id: "msg_1")
         }
     }
 
     @Test func `the keys endpoint gives the caller's signing keys`() async throws {
         let (_, serve) = Self.service(on: try await Self.database())
-        let client = QStash.API(sending: serve)
+        let client = Upstash.QStash.API(sending: serve)
         #expect(try await client.keys.get() == Self.keys)
     }
 
@@ -153,11 +154,11 @@ import Time
         let moment = Time.Instant(secondsSinceUnixEpoch: 1000)
         let leased = try await Delivery.Queue(database, now: { moment }).lease(limit: 1)
         #expect(leased.map(\.owner) == [Delivery.Owner("a")])
-        let headers = try #require(leased.first.flatMap { QStash.Signature.headers(for: $0, key: Self.keys.current, moment: moment) })
-        let claims = QStash.Signature.Claims(destination: address, body: Self.bytes("hello"), moment: 1000, id: "msg_1.1")
+        let headers = try #require(leased.first.flatMap { Upstash.QStash.Signature.headers(for: $0, key: Self.keys.current, moment: moment) })
+        let claims = Upstash.QStash.Signature.Claims(destination: address, body: Self.bytes("hello"), moment: 1000, id: "msg_1.1")
         #expect(
             headers == [
-                Delivery.Header(name: "Upstash-Signature", value: try #require(QStash.Signature(claims, key: "sig_current")).token),
+                Delivery.Header(name: "Upstash-Signature", value: try #require(Upstash.QStash.Signature(claims, key: "sig_current")).token),
                 Delivery.Header(name: "Upstash-Message-Id", value: "msg_1"),
                 Delivery.Header(name: "Upstash-Retried", value: "0"),
             ]

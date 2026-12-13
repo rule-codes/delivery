@@ -2,12 +2,13 @@ import Delivery
 import Delivery_QStash
 import Interface
 import Interface_Test_Support
-import QStash
 import Testing
 import Time
+import Upstash
+import Upstash_QStash
 
 @Suite
-struct `QStash.Messages Tests` {
+struct `Upstash.QStash.Messages Tests` {
     static let unavailable = Delivery.Messages(
         publish: { _ throws(Delivery.Refusal) in throw .unavailable },
         message: { _ throws(Delivery.Refusal) in throw .notFound },
@@ -16,8 +17,8 @@ struct `QStash.Messages Tests` {
         resend: { _ throws(Delivery.Refusal) in throw .unavailable }
     )
 
-    static func served(_ messages: Delivery.Messages) -> QStash.Messages {
-        QStash.Messages(over: messages, now: { Time.Instant(secondsSinceUnixEpoch: 0) })
+    static func served(_ messages: Delivery.Messages) -> Upstash.QStash.Messages {
+        Upstash.QStash.Messages(over: messages, now: { Time.Instant(secondsSinceUnixEpoch: 0) })
     }
 
     @Test
@@ -25,7 +26,7 @@ struct `QStash.Messages Tests` {
         #expect(
             await Interface.Laws.traces(
                 Self.served,
-                QStash.Messages.Get.self,
+                Upstash.QStash.Messages.Get.self,
                 .init(id: "one"),
                 at: .root,
                 on: Self.unavailable,
@@ -39,7 +40,7 @@ struct `QStash.Messages Tests` {
         #expect(
             await Interface.Laws.traces(
                 Self.served,
-                QStash.Messages.Cancel.self,
+                Upstash.QStash.Messages.Cancel.self,
                 .init(id: "one"),
                 at: .root,
                 on: Self.unavailable,

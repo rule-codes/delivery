@@ -2,10 +2,11 @@ import Byte
 public import Delivery
 import IETF_RFC_3986
 import IETF_RFC_4648
-public import QStash
 import Time
+public import Upstash
+public import Upstash_QStash
 
-extension QStash.Message {
+extension Upstash.QStash.Message {
     public init(_ message: Delivery.Message) {
         var header: [Swift.String: [Swift.String]] = [:]
         for field in message.headers {

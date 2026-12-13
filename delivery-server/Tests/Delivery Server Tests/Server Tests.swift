@@ -1,3 +1,4 @@
+import Upstash
 import Byte
 import Cardinal
 import Delivery
@@ -13,7 +14,7 @@ import HTTP_Server_Hummingbird
 import IETF_RFC_1035
 import IETF_RFC_9110
 import IP_Address
-import QStash
+import Upstash_QStash
 import SQLite
 import Synchronization
 import Testing
@@ -127,13 +128,13 @@ struct `Server Tests` {
         let request = try #require(world.sent.requests.withLock { $0.first })
         #expect(world.sent.requests.withLock { $0.count } == 1)
         #expect(request.content == Swift.Array("hello".utf8).map { Byte(bitPattern: $0) })
-        let claims = QStash.Signature.Claims(
+        let claims = Upstash.QStash.Signature.Claims(
             destination: "https://example.com/hook?a=b",
             body: Swift.Array("hello".utf8).map { Byte(bitPattern: $0) },
             moment: World.moment.seconds,
             id: "msg_1.1"
         )
-        let token = try #require(QStash.Signature(claims, key: .init(rawValue: credentials.signing.current))).token
+        let token = try #require(Upstash.QStash.Signature(claims, key: .init(rawValue: credentials.signing.current))).token
         let signed = request.headers[.init(unchecked: "Upstash-Signature")].map(\.description) == [token]
         #expect(signed)
         #expect(request.headers[.init(unchecked: "Upstash-Message-Id")].map(\.description) == ["msg_1"])

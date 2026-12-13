@@ -3,16 +3,17 @@ public import HTTP
 public import HTTP_Router
 import HTTP_Router_Interface
 public import IETF_RFC_9110
-public import QStash
 public import Time
+public import Upstash
+public import Upstash_QStash
 
-extension QStash.API {
-    public init(over messages: Delivery.Messages, keys: QStash.Signature.Keys, now: @escaping @Sendable () -> Time.Instant) {
-        self.init(messages: QStash.Messages(over: messages, now: now), keys: QStash.Keys(get: { _ throws(QStash.Failure) in keys }))
+extension Upstash.QStash.API {
+    public init(over messages: Delivery.Messages, keys: Upstash.QStash.Signature.Keys, now: @escaping @Sendable () -> Time.Instant) {
+        self.init(messages: Upstash.QStash.Messages(over: messages, now: now), keys: Upstash.QStash.Keys(get: { _ throws(Upstash.QStash.Failure) in keys }))
     }
 }
 
-extension QStash.API {
+extension Upstash.QStash.API {
     public static func answer(
         over admission: Delivery.Admission,
         messages: @escaping @Sendable (Delivery.Owner) -> Delivery.Messages,
@@ -29,8 +30,8 @@ extension QStash.API {
                 default: return refusal("the service is not available", .serviceUnavailable)
                 }
             }
-            let keys = QStash.Signature.Keys(current: .init(rawValue: account.signing.current), next: .init(rawValue: account.signing.next))
-            return await HTTP.answer(request, with: QStash.API(over: messages(account.owner), keys: keys, now: now))
+            let keys = Upstash.QStash.Signature.Keys(current: .init(rawValue: account.signing.current), next: .init(rawValue: account.signing.next))
+            return await HTTP.answer(request, with: Upstash.QStash.API(over: messages(account.owner), keys: keys, now: now))
         }
     }
 
@@ -44,7 +45,7 @@ extension QStash.API {
     static func refusal(_ text: Swift.String, _ status: IETF.RFC.`9110`.Status) -> HTTP.Router.Response {
         var response = HTTP.Router.Response(status: status)
         do throws(HTTP.Router.Error) {
-            try QStash.Failure.Refusal().serialize(.refused(QStash.Error(error: text), status), into: &response)
+            try Upstash.QStash.Failure.Refusal().serialize(.refused(Upstash.QStash.Error(error: text), status), into: &response)
         } catch {
             response.content = nil
         }

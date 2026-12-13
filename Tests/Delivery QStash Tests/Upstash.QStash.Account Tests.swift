@@ -15,13 +15,14 @@ import IETF_RFC_3986
 import IETF_RFC_9110
 import IETF_RFC_9110_Additional_Status_Codes
 import IP_Address
-import QStash
 import SQLite
 import Synchronization
 import Testing
 import Time
+import Upstash
+import Upstash_QStash
 
-@Suite(.timeLimit(.minutes(1))) struct `QStash.Account Tests` {
+@Suite(.timeLimit(.minutes(1))) struct `Upstash.QStash.Account Tests` {
     struct Stub: DNS.Resolver.`Protocol` {
         struct Unknown: Swift.Error {}
 
@@ -68,7 +69,7 @@ import Time
             }
         }
         let admission = Delivery.Admission(database)
-        let serve = QStash.API.answer(
+        let serve = Upstash.QStash.API.answer(
             over: admission,
             messages: { owner in
                 Delivery.Messages(database, owner: owner, now: now) {
@@ -91,7 +92,7 @@ import Time
             size: 0,
             media: []
         )
-        let sender = Delivery.Sender(over: client, signing: QStash.Signature.signing(over: admission, now: now))
+        let sender = Delivery.Sender(over: client, signing: Upstash.QStash.Signature.signing(over: admission, now: now))
         return Service(accounts: accounts, serve: serve, dispatch: Delivery.Dispatch(queue: Delivery.Queue(database, now: now), sender: sender), sent: sent)
     }
 
@@ -113,18 +114,18 @@ import Time
         #expect(await service.serve(try Self.publish(token: second.token)).status == .ok)
         #expect(try await service.dispatch.pass(limit: 10).count == 1)
         let request = try #require(service.sent.requests.withLock { $0.first })
-        let claims = QStash.Signature.Claims(destination: "https://example.com/hook?a=b", body: Self.bytes("hello"), moment: Self.moment.seconds, id: "msg_1.1")
-        let token = try #require(QStash.Signature(claims, key: .init(rawValue: second.signing.current))).token
+        let claims = Upstash.QStash.Signature.Claims(destination: "https://example.com/hook?a=b", body: Self.bytes("hello"), moment: Self.moment.seconds, id: "msg_1.1")
+        let token = try #require(Upstash.QStash.Signature(claims, key: .init(rawValue: second.signing.current))).token
         #expect(request.headers[.init(unchecked: "Upstash-Signature")].map(\.description) == [token])
         let day = Time.Instant(secondsSinceUnixEpoch: 86_400 * 20_000)
         #expect(try await service.accounts.usage(owner: .init("acct_2"), from: day, to: day + .seconds(86_400)) == Delivery.Usage(attempts: 1))
         #expect(try await service.accounts.usage(owner: .init("acct_1"), from: day, to: day + .seconds(86_400)) == Delivery.Usage(attempts: 0))
-        let keys = try await QStash.API(sending: { request in
+        let keys = try await Upstash.QStash.API(sending: { request in
             var request = request
             request.headers.append(HTTP.Field(name: .init(unchecked: "Authorization"), value: .init(unchecked: "Bearer \(second.token)")))
             return await service.serve(request)
         }).keys.get()
-        #expect(keys == QStash.Signature.Keys(current: .init(rawValue: second.signing.current), next: .init(rawValue: second.signing.next)))
+        #expect(keys == Upstash.QStash.Signature.Keys(current: .init(rawValue: second.signing.current), next: .init(rawValue: second.signing.next)))
     }
 
     @Test func `an account that used its allowance for the day is refused with 429`() async throws {

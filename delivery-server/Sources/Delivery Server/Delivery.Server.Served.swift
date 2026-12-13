@@ -1,3 +1,4 @@
+import Upstash
 public import Byte
 public import Cardinal
 public import Delivery
@@ -14,7 +15,7 @@ public import HTTP_Server
 public import HTTP_Server_Hummingbird
 public import IETF_RFC_9110
 public import ISO_9075_Call_Level_Interface
-import QStash
+import Upstash_QStash
 import SQL
 import SQL_Migrations
 public import Time
@@ -45,12 +46,12 @@ extension Delivery.Server.Served {
         }
         let accounts = Delivery.Accounts(database, now: now, secret: make)
         let admission = Delivery.Admission(database)
-        let sender = Delivery.Sender(over: client, signing: QStash.Signature.signing(over: admission, now: now))
+        let sender = Delivery.Sender(over: client, signing: Upstash.QStash.Signature.signing(over: admission, now: now))
         self.init(
             accounts: accounts,
             dispatch: Delivery.Dispatch(queue: Delivery.Queue(database, now: now), sender: sender),
             health: HTTP.Server.Health([HTTP.Server.Probe { await database.reachable }]),
-            publishing: QStash.API.answer(over: admission, messages: { owner in Delivery.Messages(database, owner: owner, now: now, name: name) }, now: now),
+            publishing: Upstash.QStash.API.answer(over: admission, messages: { owner in Delivery.Messages(database, owner: owner, now: now, name: name) }, now: now),
             selling: Delivery.Accounts.answer(over: accounts, secret: secret)
         )
     }

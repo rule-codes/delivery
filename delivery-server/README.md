@@ -4,7 +4,7 @@ The server leaf of delivery: one process that answers the QStash API and the acc
 
 | Path | Who may ask | What answers |
 | --- | --- | --- |
-| `/v2/…` | A customer, with the bearer token of an account. | `QStash.API.answer(over:messages:now:)`: publish, get, cancel and keys, as Upstash QStash answers them. |
+| `/v2/…` | A customer, with the bearer token of an account. | `Upstash.QStash.API.answer(over:messages:now:)`: publish, get, cancel and keys, as Upstash QStash answers them. |
 | `/accounts/…` | The site that sells the service, with the shared secret as its bearer token. | `Delivery.Accounts.answer(over:secret:)`: open an account, renew its token, read its usage. Any other caller gets 401. |
 | `/health` | Anyone. | 200 while the database can be read, 503 when it cannot. `/health/live` answers 200 without reading it. |
 

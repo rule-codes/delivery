@@ -1,12 +1,13 @@
 public import HTTP
 public import IETF_RFC_9110
-public import QStash
+public import Upstash
+public import Upstash_QStash
 
-extension QStash {
+extension Upstash.QStash {
     public enum Unserved {}
 }
 
-extension QStash.Unserved {
+extension Upstash.QStash.Unserved {
     public static let options: Swift.Set<Swift.String> = [
         "callback", "failure-callback", "deduplication-id", "content-based-deduplication", "retry-delay", "timeout",
         "flow-control-key", "flow-control-value", "label", "redact-fields", "cron", "schedule-id",
