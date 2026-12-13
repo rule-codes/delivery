@@ -1,6 +1,6 @@
 public import Delivery
-import IETF_RFC_6585
 import IETF_RFC_9110
+import IETF_RFC_9110_Additional_Status_Codes
 public import QStash
 
 extension QStash.Failure {
