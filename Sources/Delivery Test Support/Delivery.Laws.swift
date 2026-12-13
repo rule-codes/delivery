@@ -3,7 +3,7 @@ public import Delivery
 import Delivery_Dispatch
 public import Delivery_Store
 import Synchronization
-import Time
+import Time_Test_Support
 
 extension Delivery {
     public enum Laws {}

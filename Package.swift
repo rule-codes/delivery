@@ -235,7 +235,7 @@ let package = Package(
                 .target(name: "Delivery"),
                 .target(name: "Delivery Store"),
                 .target(name: "Delivery Dispatch"),
-                .product(name: "Time", package: "time"),
+                .product(name: "Time Test Support", package: "time"),
                 .product(name: "Byte", package: "byte"),
             ]
         ),
