@@ -32,7 +32,7 @@ let package = Package(
         .package(url: "https://github.com/rule-codes/environment", branch: "main"),
         .package(url: "https://github.com/rule-codes/path", branch: "main"),
         .package(url: "https://github.com/rule-codes/upstash", branch: "main"),
-        .package(url: "https://github.com/rule-codes/upstash-qstash", branch: "main"),
+        .package(url: "https://github.com/rule-interfaces/upstash-qstash", branch: "main"),
         .package(url: "https://github.com/rule-codes/coder", branch: "main"),
         .package(url: "https://github.com/rule-codes/optic", branch: "main"),
         .package(url: "https://github.com/rule-codes/time", branch: "main"),
