@@ -62,11 +62,19 @@ extension Delivery.Server.Served {
 
     public static func answer(_ served: Self, _ request: IETF.RFC.`9110`.Message.Request<[Byte]>) async -> IETF.RFC.`9110`.Message.Response<[Byte]> {
         if let healthy = await served.health.answer(request) { return healthy }
-        let path = request.target.reference.map { Swift.String($0.prefix { $0 != "?" }) } ?? ""
-        if path.hasPrefix("/v2/") { return await served.publishing(request) }
-        if path.hasPrefix("/accounts/") { return await served.selling(request) }
-        return IETF.RFC.`9110`.Message.Response(
-            status: .notFound,
+        do throws(HTTP.Router.Error) {
+            switch try HTTP.route(Delivery.Server.Route.self, request) {
+            case .publishing: return await served.publishing(request)
+            case .selling: return await served.selling(request)
+            }
+        } catch {
+            return Self.refused(error)
+        }
+    }
+
+    static func refused(_ error: HTTP.Router.Error) -> IETF.RFC.`9110`.Message.Response<[Byte]> {
+        IETF.RFC.`9110`.Message.Response(
+            status: error == .malformed ? .badRequest : .notFound,
             headers: [IETF.RFC.`9110`.Field(name: .cacheControl, value: IETF.RFC.`9110`.Field.Value(unchecked: "no-store"))],
             content: []
         )

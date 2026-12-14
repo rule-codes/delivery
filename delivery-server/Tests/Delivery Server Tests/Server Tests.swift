@@ -103,7 +103,7 @@ struct `Server Tests` {
     }
 
     @Test
-    func `the health check answers, another path is not found, and neither API answers without its bearer token`() async throws {
+    func `the health check answers, a path neither API routes is not found, and neither API answers without its bearer token`() async throws {
         let world = try await Self.world()
         #expect(try await Self.send(world, .get, "/health").status == .ok)
         #expect(try await Self.send(world, .get, "/").status == .notFound)
@@ -111,7 +111,7 @@ struct `Server Tests` {
         #expect(try await Self.send(world, .get, "/v2/keys", bearer: World.secret).status == .unauthorized)
         #expect(try await Self.send(world, .post, "/accounts/acct_1").status == .unauthorized)
         #expect(try await Self.send(world, .post, "/accounts/acct_1", bearer: "other").status == .unauthorized)
-        #expect(try await Self.send(world, .post, "/v2/accounts/acct_1", bearer: World.secret).status == .unauthorized)
+        #expect(try await Self.send(world, .post, "/v2/accounts/acct_1", bearer: World.secret).status == .notFound)
     }
 
     @Test
