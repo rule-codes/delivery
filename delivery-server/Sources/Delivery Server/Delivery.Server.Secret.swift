@@ -1,7 +1,7 @@
 import Byte
 public import Delivery
 import IETF_RFC_4648
-import Kernel_Core
+import Kernel
 import Random
 
 extension Delivery.Server {

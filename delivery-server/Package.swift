@@ -66,7 +66,7 @@ let package = Package(
                 .product(name: "Domain Name System", package: "domain-name-system"),
                 .product(name: "Domain Name System ISO 9945", package: "domain-name-system"),
                 .product(name: "ISO 9945 Kernel Time", package: "iso-9945"),
-                .product(name: "Kernel Core", package: "kernel"),
+                .product(name: "Kernel", package: "kernel"),
                 .product(name: "Random", package: "random"),
                 .product(name: "Command", package: "command"),
                 .product(name: "Environment", package: "environment"),
