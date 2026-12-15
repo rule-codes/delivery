@@ -24,19 +24,14 @@ extension Delivery.Sender {
                         return .unreachable
                     }
                 }
-                do throws(HTTP.Client.Public.Error) {
-                    try await client.admit(message.destination.uri)
-                } catch {
-                    return .unreachable
-                }
                 let request = IETF.RFC.`9110`.Message.Request<[Byte]>(
                     method: IETF.RFC.`9110`.Method(rawValue: message.method.rawValue),
                     target: .resource(message.destination.uri.settingFragment(nil)),
                     headers: IETF.RFC.`9110`.Message.Headers(fields),
                     content: message.body
                 )
-                do throws(HTTP.Client.Error) {
-                    return .answered(status: try await client.client.send(request).status.code)
+                do throws(HTTP.Client.Public.Error) {
+                    return .answered(status: try await client.send(request).status.code)
                 } catch {
                     return .unreachable
                 }

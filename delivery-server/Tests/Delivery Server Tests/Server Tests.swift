@@ -67,10 +67,12 @@ struct `Server Tests` {
             database: try SQLite.Database(),
             secret: World.secret,
             client: HTTP.Client.Public(
-                client: .answered { request in
-                    sent.requests.withLock { $0.append(request) }
-                    arrived.yield()
-                    return IETF.RFC.`9110`.Message.Response(status: .ok)
+                connect: { _ in
+                    .answered { request in
+                        sent.requests.withLock { $0.append(request) }
+                        arrived.yield()
+                        return IETF.RFC.`9110`.Message.Response(status: .ok)
+                    }
                 },
                 resolver: World.Stub(),
                 redirects: 0,

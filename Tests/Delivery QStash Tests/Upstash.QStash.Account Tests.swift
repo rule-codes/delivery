@@ -83,9 +83,11 @@ import Upstash_QStash
         )
         let sent = Sent()
         let client = HTTP.Client.Public(
-            client: .answered { request in
-                sent.requests.withLock { $0.append(request) }
-                return IETF.RFC.`9110`.Message.Response(status: status)
+            connect: { _ in
+                .answered { request in
+                    sent.requests.withLock { $0.append(request) }
+                    return IETF.RFC.`9110`.Message.Response(status: status)
+                }
             },
             resolver: Stub(),
             redirects: 0,

@@ -137,7 +137,7 @@ extension Delivery.Server.Command {
             database: database,
             secret: secret,
             client: HTTP.Client.Public(
-                client: .network(limit: 65_536, timeout: .seconds(30)),
+                connect: { .network(at: $0, limit: 65_536, timeout: .seconds(30)) },
                 resolver: DNS.Resolver.System(),
                 redirects: 0,
                 size: 0,

@@ -53,7 +53,7 @@ import Time
         signing: @escaping @Sendable (Delivery.Message.Leased) async -> [Delivery.Header]? = { _ in [] }
     ) -> Delivery.Sender {
         Delivery.Sender(
-            over: HTTP.Client.Public(client: .answered(by: answer), resolver: resolver, redirects: 0, size: 0, media: []),
+            over: HTTP.Client.Public(connect: { _ in .answered(by: answer) }, resolver: resolver, redirects: 0, size: 0, media: []),
             signing: signing
         )
     }
@@ -78,6 +78,17 @@ import Time
     @Test func `a refusal of the destination is the outcome, with its status`() async throws {
         let sender = Self.sender(answering: { _ in IETF.RFC.`9110`.Message.Response(status: .serviceUnavailable) })
         #expect(await sender.send(leased: try Self.leased("https://example.com/hook")) == .answered(status: 503))
+    }
+
+    @Test func `a redirect is not followed: its status is the outcome`() async throws {
+        let sender = Self.sender(answering: { request in
+            guard request.target.path?.description == "/hook" else { return IETF.RFC.`9110`.Message.Response(status: .ok) }
+            return IETF.RFC.`9110`.Message.Response(
+                status: .found,
+                headers: [IETF.RFC.`9110`.Field(name: .location, value: .init(unchecked: "/elsewhere"))]
+            )
+        })
+        #expect(await sender.send(leased: try Self.leased("https://example.com/hook")) == .answered(status: 302))
     }
 
     @Test func `a name that resolves to a private address is not sent to`() async throws {
