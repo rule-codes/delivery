@@ -10,6 +10,6 @@ extension Delivery.Accounts.Open: HTTP.Operation {
         .post
         "accounts"
         \.owner
-        Delivery.Accounts.Allowance()
+        Delivery.Accounts.allowance
     }
 }

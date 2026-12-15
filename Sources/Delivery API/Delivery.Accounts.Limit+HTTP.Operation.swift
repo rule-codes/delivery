@@ -11,6 +11,6 @@ extension Delivery.Accounts.Limit: HTTP.Operation {
         "accounts"
         \.owner
         "allowance"
-        Delivery.Accounts.Allowance()
+        Delivery.Accounts.allowance
     }
 }
