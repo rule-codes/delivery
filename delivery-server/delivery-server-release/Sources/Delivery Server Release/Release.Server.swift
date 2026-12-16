@@ -1,11 +1,11 @@
+public import Release_Clever
 public import Release_Server
 
 extension Release.Server {
     public static let delivery = Release.Server(
         product: "delivery-server",
-        repository: "https://github.com/rule-codes/delivery.git",
+        repository: "https://github.com/rule-works/delivery.git",
         image: "ghcr.io/rule-codes/delivery-server",
-        deploy: "Developer/coenttb/rule-codes/deploy/delivery",
         health: "https://delivery.rule.codes/health",
         toolchain: .init(
             version: "6.4.2",
@@ -16,4 +16,9 @@ extension Release.Server {
         folder: "delivery-server",
         check: .delivery
     )
+}
+
+extension Release.Server.Host.Clever {
+    /// The Clever Cloud application that runs the image for the product's users.
+    public static let deliveryProduction = Release.Server.Host.Clever(id: "app_192124ef-3f0f-4ccc-8344-1095c80654f9", name: "delivery-production")
 }

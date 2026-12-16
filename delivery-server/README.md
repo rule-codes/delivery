@@ -44,7 +44,7 @@ Nothing of this exists yet. Each is set by hand, once.
 2. `DELIVERY_ACCOUNTS_SECRET`: a long random text, the same value here and on the site that sells the service.
 3. `PORT`, if the host does not set it.
 4. The host's name and its DNS. `Release.Server.delivery` in `delivery-server-release` names `https://delivery.invalid/health` as the health address; that placeholder becomes the real address.
-5. The deployment folder `~/Developer/coenttb/rule-codes/deploy/delivery` with its `deploy.sh`, as the release expects it, and the right to push `ghcr.io/rule-codes/delivery-server`.
+5. The Clever CLI logged in, and the right to push `ghcr.io/rule-codes/delivery-server`.
 
 ## On this machine
 
@@ -60,4 +60,4 @@ Without a database address the server keeps everything in SQLite: the file given
 
 ## Release
 
-`./release.sh` runs `delivery-server-release`, in the package of that name in the server's folder (so a release starts without resolving the server's dependencies). It builds a static Linux binary, builds the image from `Dockerfile`, checks it on a throwaway PostgreSQL with the values in `Release.Server.Check.delivery` (both APIs answer 401 without a bearer token, the accounts API answers 200 with the check's own secret, another path 404), and deploys it. It has not been run: the list above comes first.
+`lockf -k /tmp/swift-release.lock swift run --package-path delivery-server-release` runs `delivery-server-release`, in the package of that name in the server's folder (so a release starts without resolving the server's dependencies). It builds a static Linux binary, builds the image from `Dockerfile`, checks it on a throwaway PostgreSQL with the values in `Release.Server.Check.delivery` (both APIs answer 401 without a bearer token, the accounts API answers 200 with the check's own secret, another path 404), and deploys it. It has not been run: the list above comes first.

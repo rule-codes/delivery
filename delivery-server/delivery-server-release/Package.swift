@@ -2,7 +2,7 @@
 
 import PackageDescription
 
-// The release of delivery-server: its values and the one-line command that releases with them (`../release.sh`).
+// The release of delivery-server: its values and the one-line command that releases with them (`swift run --package-path <this folder>`).
 // A package of its own in the server's folder, so that starting a release resolves only rule-codes/release and never
 // the server's dependencies, whose pins in the checkout are the last release's.
 let package = Package(
@@ -25,7 +25,8 @@ let package = Package(
         .target(
             name: "Delivery Server Release",
             dependencies: [
-                .product(name: "Release Server", package: "release")
+                .product(name: "Release Server", package: "release"),
+                .product(name: "Release Clever", package: "release"),
             ]
         ),
         .executableTarget(
