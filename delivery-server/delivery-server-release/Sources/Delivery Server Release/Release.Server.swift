@@ -8,10 +8,10 @@ extension Release.Server {
         image: "ghcr.io/rule-codes/delivery-server",
         health: "https://delivery.rule.codes/health",
         toolchain: .init(
-            version: "6.4.2",
-            sdk: "swift-6.4.2-RELEASE_static-linux-0.1.0",
-            bundle: "https://download.swift.org/swift-6.4.2-release/static-sdk/swift-6.4.2-RELEASE/swift-6.4.2-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz",
-            checksum: "3786b179936d9cc9e266dd506bd1654176358d7b25288e243359f4d17cc4dc5a"
+            version: "6.4.4",
+            sdk: "swift-6.4.4-RELEASE_static-linux-0.1.0",
+            bundle: "https://download.swift.org/swift-6.4.4-release/static-sdk/swift-6.4.4-RELEASE/swift-6.4.4-RELEASE_static-linux-0.1.0.artifactbundle.tar.gz",
+            checksum: "3360d7f1266fa76c74dd5ab91faab000486d536b3fcebea7166e36580c398e2c"
         ),
         folder: "delivery-server",
         check: .delivery
