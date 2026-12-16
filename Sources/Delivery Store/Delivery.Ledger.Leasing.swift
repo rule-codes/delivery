@@ -20,7 +20,8 @@ extension Delivery.Ledger.Leasing: SQL.Transaction {
             let attempts = try Delivery.Attempt.Record.due(at: now).fetch.all(connection)
             var leased: [Delivery.Message.Leased] = []
             for record in due {
-                try Delivery.Message.Record.leasing(record.id, until: now + Delivery.Ledger.hold).execute(connection)
+                guard try Delivery.Message.Record.taking(record.id, at: now, until: now + Delivery.Ledger.hold).fetch.one(connection) != nil
+                else { continue }
                 let made = attempts.count { $0.message == record.id }
                 leased.append(
                     Delivery.Message.Leased(message: Delivery.Message(record), owner: Delivery.Owner(record.owner), number: Cardinal(Swift.UInt(made)) + 1)

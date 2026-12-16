@@ -142,7 +142,7 @@ extension Delivery.Laws {
             ]
         )
         expect("a pass with nothing due makes no attempt", try await Delivery.Dispatch(queue: queue(1011), sender: sender).pass(limit: 10), [])
-        return violations + (try await accounts(of: store))
+        return violations + (try await accounts(of: store)) + (try await leases(of: store))
     }
 }
 
@@ -222,6 +222,60 @@ extension Delivery.Laws {
             "the allowance is new on the next day",
             await refusal { () async throws(Delivery.Refusal) in try await messages(day + 86_400, first, name: "law_m3").publish(draft: .init(destination: destination)) } == nil
         )
+        return violations
+    }
+}
+
+extension Delivery.Laws {
+    public static func leases<Database>(
+        of store: Delivery.Store<Database>
+    ) async throws(Delivery.Refusal) -> [Violation] {
+        let database = store.database
+        let owner = Delivery.Owner("law_lease")
+        let start: Swift.Int64 = 86_400 * 40_000
+        let (rounds, size) = (40, 16)
+        let destination: Delivery.Destination
+        do throws(Delivery.Destination.Refusal) {
+            destination = try Delivery.Destination("https://example.com/hook")
+        } catch {
+            return [.init(law: "a public https address is a destination", expected: "no error", actual: "\(error)")]
+        }
+        func lease(_ queue: Delivery.Queue) async -> Swift.Result<[Delivery.Message.Leased], Delivery.Refusal> {
+            do throws(Delivery.Refusal) {
+                return .success(try await queue.lease(limit: 1_000))
+            } catch {
+                return .failure(error)
+            }
+        }
+        var twice: Swift.Set<Swift.String> = []
+        var missed: Swift.Set<Swift.String> = []
+        for round in 0..<rounds {
+            let seconds = start + Swift.Int64(round) * 1_000
+            var published: Swift.Set<Swift.String> = []
+            for index in 0..<size {
+                let name = "law_lease_\(round)_\(index)"
+                let messages = Delivery.Messages(database, owner: owner, now: { moment(seconds) }, name: { .init(name) })
+                published.insert(try await messages.publish(draft: .init(destination: destination, limit: 1)).id.text)
+            }
+            let queue = Delivery.Queue(database, now: { moment(seconds) })
+            async let first = lease(queue)
+            async let second = lease(queue)
+            let (one, two) = await (first, second)
+            let ids = try one.get().map(\.message.id.text) + (try two.get().map(\.message.id.text))
+            let ours = ids.filter(published.contains)
+            twice.formUnion(Swift.Dictionary(grouping: ours) { $0 }.filter { $0.value.count > 1 }.keys)
+            missed.formUnion(published.subtracting(ours))
+            for id in Swift.Set(ours) {
+                _ = try await queue.record(message: .init(id), number: 1, outcome: .answered(status: 200))
+            }
+        }
+        var violations: [Violation] = []
+        if !twice.isEmpty {
+            violations.append(.init(law: "two leases at once never take the same message", expected: "none twice", actual: "\(twice.count) leased twice"))
+        }
+        if !missed.isEmpty {
+            violations.append(.init(law: "two leases at once take every due message between them", expected: "none missed", actual: "\(missed.count) missed"))
+        }
         return violations
     }
 }

@@ -14,7 +14,6 @@ Every other path is 404. A request body is at most 1 MiB.
 - **Sending.** A message goes out through http-client's public client over the network transport and the system's resolver: no redirect is followed, no address that is not globally reachable is sent to, and an exchange gets 30 seconds. Each attempt is signed with the current signing key of the message's owner.
 - **Secrets.** A token and a signing key are 32 bytes from the operating system's random source (`Random.fill`, `arc4random` on Darwin and `getrandom` on Linux), written as 43 characters of Base64url. A message id is `msg_` and 18 such bytes. When the source fails, the call is refused as `unavailable`; nothing weaker is used.
 - **The log.** No secret is printed or logged: the server writes one line per request, with the path and without its query, and a failure names a variable, never its value. The destination of a publish can hold a secret in its path, so that line shows `/v2/publish/…`.
-- **One process.** Only one instance may run: two workers can both take a message (the root's README, under Limits).
 
 ## Targets
 
@@ -44,9 +43,8 @@ Nothing of this exists yet. Each is set by hand, once.
 1. A PostgreSQL database for delivery, and its address in `DELIVERY_DATABASE_URI` (or the host's own `POSTGRESQL_ADDON_URI`).
 2. `DELIVERY_ACCOUNTS_SECRET`: a long random text, the same value here and on the site that sells the service.
 3. `PORT`, if the host does not set it.
-4. One instance, and no more: the host must not scale the server out.
-5. The host's name and its DNS. `Release.Server.delivery` in `delivery-server-release` names `https://delivery.invalid/health` as the health address; that placeholder becomes the real address.
-6. The deployment folder `~/Developer/coenttb/rule-codes/deploy/delivery` with its `deploy.sh`, as the release expects it, and the right to push `ghcr.io/rule-codes/delivery-server`.
+4. The host's name and its DNS. `Release.Server.delivery` in `delivery-server-release` names `https://delivery.invalid/health` as the health address; that placeholder becomes the real address.
+5. The deployment folder `~/Developer/coenttb/rule-codes/deploy/delivery` with its `deploy.sh`, as the release expects it, and the right to push `ghcr.io/rule-codes/delivery-server`.
 
 ## On this machine
 

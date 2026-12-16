@@ -93,6 +93,10 @@ extension Delivery.Message.Record {
         Self.where { $0.id.eq(id) }.update { $0.lease = #bind(until) }
     }
 
+    package static func taking(_ id: Swift.String, at now: Swift.Int, until: Swift.Int) -> SQL.Update<Self, Swift.String> {
+        Self.where { $0.id.eq(id) && $0.lease <= now }.update { $0.lease = #bind(until) }.returning { $0.id }
+    }
+
     package static func cancelling(_ id: Delivery.Message.ID, at moment: Swift.Int) -> some SQL.Statement<()> {
         Self.where { $0.id.eq(id.text) }.update { $0.cancelled = #bind(Swift.Int?.some(moment)) }
     }

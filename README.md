@@ -65,7 +65,6 @@ No target of this package runs a loop: a host calls `pass` on its own clock, as 
 
 ## Limits
 
-- One process runs the passes. Two processes that lease at the same moment can both take a message.
 - A pass sends its messages one after another under one hold of 60 seconds each. A slow destination can let a later hold end before its attempt is made, and a second pass can then send that message too.
 - A pass stops at the first attempt it cannot keep. The other messages it holds wait until their hold ends.
 - The sender checks the addresses a name resolves to, and the transport then resolves the name again to connect. A name whose answer changes between the two is not caught.
