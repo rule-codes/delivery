@@ -13,17 +13,16 @@ extension Delivery.Ledger {
 
 extension Delivery.Ledger.Exhausted: SQL.Transaction {
     func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(Delivery.Refusal) -> Swift.Bool {
-        let found = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) -> Delivery.Account.Record? in
-            try Delivery.Account.Record.of(owner).fetch.one(connection)
-        }
-        guard let allowance = found?.allowance else { return false }
         let start = Delivery.Ledger.seconds(moment) / Delivery.Ledger.day * Delivery.Ledger.day
-        let used = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) -> Swift.Int? in
-            try Delivery.Attempt.Record.used(by: owner, from: start, to: start + Delivery.Ledger.day).fetch.one(connection)
+        let account = Delivery.Account.Record.all.of(owner)
+        let messages = Delivery.Message.Record.all.of(owner)
+        let used = Delivery.Attempt.Record.all.made(from: start, to: start + Delivery.Ledger.day).of(messages.select { $0.id })
+        return try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
+            try account.held().execute(connection)
+            return
+                try account
+                .where { $0.allowance.isNot(nil) && ($0.allowance ?? 0) <= used.count() + messages.open().count() }
+                .fetch.exists(connection)
         }
-        let waiting = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) -> Swift.Int? in
-            try Delivery.Message.Record.waiting(of: owner).fetch.one(connection)
-        }
-        return (used ?? 0) + (waiting ?? 0) >= allowance
     }
 }

@@ -17,10 +17,6 @@ extension Delivery.Ledger {
 extension Delivery.Ledger.Opening: SQL.Transaction {
     func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(Delivery.Refusal) -> Delivery.Account.Credentials {
         guard !owner.name.isEmpty, !credentials.token.isEmpty else { throw .unreadable("an account has an owner and a token") }
-        let found = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) -> Delivery.Account.Record? in
-            try Delivery.Account.Record.of(owner).fetch.one(connection)
-        }
-        guard found == nil else { throw .unreadable("the account exists") }
         let record = Delivery.Account.Record(
             owner: owner,
             token: Delivery.Ledger.digest(of: credentials.token),
@@ -28,9 +24,14 @@ extension Delivery.Ledger.Opening: SQL.Transaction {
             allowance: allowance,
             opened: Delivery.Ledger.seconds(moment)
         )
-        try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
-            try Delivery.Account.Record.insertion(record).execute(connection)
+        let opened = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
+            try Delivery.Account.Record.insert {
+                record
+            } onConflict: {
+                $0.owner
+            }.changed(connection)
         }
+        guard opened > 0 else { throw .unreadable("the account exists") }
         return credentials
     }
 }

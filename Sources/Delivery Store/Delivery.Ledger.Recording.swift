@@ -17,24 +17,20 @@ extension Delivery.Ledger {
 
 extension Delivery.Ledger.Recording: SQL.Transaction {
     func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(Delivery.Refusal) -> Delivery.Attempt {
-        let found = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) -> (Delivery.Message.Record, [Delivery.Attempt.Record])? in
-            guard let record = try Delivery.Message.Record.of(id).fetch.one(connection) else { return nil }
-            return (record, try Delivery.Attempt.Record.of(id).fetch.all(connection))
+        let limit = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
+            try Delivery.Message.Record.all.of(id).lease(until: 0).returning { $0.attempts }.fetch.one(connection)
         }
-        guard let (record, made) = found else { throw .notFound }
-        guard number == Cardinal(Swift.UInt(made.count)) + 1, !made.contains(where: { $0.next == nil }) else {
-            throw .unreadable("attempt \(number) is not the next attempt of this message")
-        }
-        let now = Delivery.Ledger.seconds(moment)
+        guard let limit else { throw .notFound }
+        let delay = Swift.Int(clamping: Delivery.Backoff.delay(after: number, in: backoff))
         let next: Time.Instant? =
-            Delivery.Attempt.Outcome.delivered(outcome) || number >= Cardinal(Swift.UInt(clamping: record.attempts))
+            Delivery.Attempt.Outcome.delivered(outcome) || number >= Cardinal(Swift.UInt(clamping: limit))
             ? nil
-            : Time.Instant(secondsSinceUnixEpoch: Swift.Int64(now + Swift.Int(clamping: Delivery.Backoff.delay(after: number, in: backoff))))
+            : Time.Instant(secondsSinceUnixEpoch: Swift.Int64(Delivery.Ledger.seconds(moment) + delay))
         let attempt = Delivery.Attempt(message: id, number: number, at: moment, outcome: outcome, next: next)
-        try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
-            try Delivery.Attempt.Record.insertion(Delivery.Attempt.Record(attempt)).execute(connection)
-            try Delivery.Message.Record.leasing(record.id, until: 0).execute(connection)
+        let kept = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
+            try Delivery.Attempt.Record.following(.init(attempt)).changed(connection)
         }
+        guard kept > 0 else { throw .unreadable("attempt \(number) is not the next attempt of this message") }
         return attempt
     }
 }

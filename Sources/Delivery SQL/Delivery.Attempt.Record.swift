@@ -38,34 +38,31 @@ extension Delivery.Attempt {
     }
 }
 
-extension Delivery.Attempt.Record {
-    package static func of(_ message: Delivery.Message.ID) -> SQL.Where<Self> {
-        Self.where { $0.message.eq(message.text) }
+extension Delivery.Attempt.Record.TableColumns {
+    package var last: some SQL.Query.Expression<Swift.Bool> { next.is(nil) }
+
+    package var refused: some SQL.Query.Expression<Swift.Bool> {
+        status.is(nil) || status < #bind(200) || status >= #bind(300)
+    }
+}
+
+extension SQL.Where where From == Delivery.Attempt.Record {
+    package func of(_ messages: some SQL.Statement<Swift.String>) -> Self {
+        self.where { $0.message.in(messages) }
     }
 
-    package static func due(at now: Swift.Int) -> some SQL.Statement<Self> {
-        Self.join(Delivery.Message.Record.all) { $0.message.eq($1.id) }
-            .where { _, message in
-                message.cancelled.is(nil) && message.lease <= now
-                    && !Self.where { $0.message.eq(message.id) && $0.next.is(nil) }.exists()
-            }
-            .select { attempt, _ in attempt }
-    }
-
-    package static func failed(of owner: Delivery.Owner) -> some SQL.Statement<Self> {
-        Self.join(Delivery.Message.Record.all) { $0.message.eq($1.id) }
-            .where { _, message in
-                message.owner.eq(owner.name)
-                    && Self.where { $0.message.eq(message.id) && $0.next.is(nil) && ($0.status.is(nil) || $0.status < Swift.Int?.some(200) || $0.status >= Swift.Int?.some(300)) }.exists()
-            }
-            .select { attempt, _ in attempt }
+    package func made(from start: Swift.Int, to end: Swift.Int) -> Self {
+        self.where { $0.at >= start && $0.at < end }
     }
 }
 
 extension Delivery.Attempt.Record {
-    package static func used(by owner: Delivery.Owner, from start: Swift.Int, to end: Swift.Int) -> some SQL.Statement<Swift.Int> {
-        Self.join(Delivery.Message.Record.all) { $0.message.eq($1.id) }
-            .where { attempt, message in message.owner.eq(owner.name) && attempt.at >= start && attempt.at < end }
-            .count()
+    package static func following(_ record: Self) -> SQL.InsertOf<Self> {
+        Self.insert {
+            ($0.message, $0.number, $0.at, $0.status, $0.next)
+        } select: {
+            Delivery.Message.Record.where { $0.id.eq(record.message) && $0.number.eq(record.number) && !$0.made.where { $0.last }.exists() }
+                .select { ($0.id, #bind(record.number), #bind(record.at), #bind(record.status), #bind(record.next)) }
+        }
     }
 }

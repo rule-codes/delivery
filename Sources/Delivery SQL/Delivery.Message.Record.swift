@@ -58,46 +58,48 @@ extension Delivery.Message {
     }
 }
 
-extension Delivery.Message.Record {
-    package static func of(_ id: Delivery.Message.ID) -> SQL.Where<Self> {
-        Self.where { $0.id.eq(id.text) }
+extension Delivery.Message.Record.TableColumns {
+    package var made: SQL.Where<Delivery.Attempt.Record> { Delivery.Attempt.Record.where { $0.message.eq(id) } }
+
+    package var number: some SQL.Query.Expression<Swift.Int> { made.count() + 1 }
+
+    package var open: some SQL.Query.Expression<Swift.Bool> { cancelled.is(nil) && !made.where { $0.last }.exists() }
+
+    package var next: some SQL.Query.Expression<Swift.Int> { made.select { $0.next.max() } ?? due }
+
+    package var latest: some SQL.Query.Expression<Swift.Int?> { made.select { $0.at.max() } }
+}
+
+extension SQL.Where where From == Delivery.Message.Record {
+    package func of(_ id: Delivery.Message.ID) -> Self {
+        self.where { $0.id.eq(id.text) }
     }
 
-    package static func due(at now: Swift.Int, limit: Swift.Int) -> SQL.SelectOf<Self> {
-        Self.where { message in
-            message.cancelled.is(nil) && message.lease <= now
-                && !Delivery.Attempt.Record.where { $0.message.eq(message.id) && $0.next.is(nil) }.exists()
-                && (Delivery.Attempt.Record.where { $0.message.eq(message.id) }.select { $0.next.max() } ?? message.due) <= now
-        }
-        .order { ($0.due, $0.id) }
-        .limit(limit)
+    package func of(_ owner: Delivery.Owner) -> Self {
+        self.where { $0.owner.eq(owner.name) }
     }
 
-    package static func failed(of owner: Delivery.Owner) -> SQL.Where<Self> {
-        Self.where { message in
-            message.owner.eq(owner.name)
-                && Delivery.Attempt.Record.where { $0.message.eq(message.id) && $0.next.is(nil) && ($0.status.is(nil) || $0.status < Swift.Int?.some(200) || $0.status >= Swift.Int?.some(300)) }
-                    .exists()
-        }
+    package func open() -> Self {
+        self.where { $0.open }
     }
 
-    package static func waiting(of owner: Delivery.Owner) -> some SQL.Statement<Swift.Int> {
-        Self.where { message in
-            message.owner.eq(owner.name) && message.cancelled.is(nil)
-                && !Delivery.Attempt.Record.where { $0.message.eq(message.id) && $0.next.is(nil) }.exists()
-        }
-        .count()
+    package func free(at now: Swift.Int) -> Self {
+        self.where { $0.lease <= now }
     }
 
-    package static func leasing(_ id: Swift.String, until: Swift.Int) -> some SQL.Statement<()> {
-        Self.where { $0.id.eq(id) }.update { $0.lease = #bind(until) }
+    package func due(at now: Swift.Int) -> Self {
+        open().free(at: now).where { $0.next <= now }
     }
 
-    package static func taking(_ id: Swift.String, at now: Swift.Int, until: Swift.Int) -> SQL.Update<Self, Swift.String> {
-        Self.where { $0.id.eq(id) && $0.lease <= now }.update { $0.lease = #bind(until) }.returning { $0.id }
+    package func cancel(at moment: Swift.Int) -> SQL.UpdateOf<From> {
+        update { $0.cancelled = #bind(moment) }
     }
 
-    package static func cancelling(_ id: Delivery.Message.ID, at moment: Swift.Int) -> some SQL.Statement<()> {
-        Self.where { $0.id.eq(id.text) }.update { $0.cancelled = #bind(Swift.Int?.some(moment)) }
+    package func lease(until moment: Swift.Int) -> SQL.UpdateOf<From> {
+        update { $0.lease = #bind(moment) }
+    }
+
+    package func failed() -> Self {
+        self.where { $0.made.where { $0.last && $0.refused }.exists() }
     }
 }

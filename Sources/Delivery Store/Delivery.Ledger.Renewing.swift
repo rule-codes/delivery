@@ -13,13 +13,10 @@ extension Delivery.Ledger {
 extension Delivery.Ledger.Renewing: SQL.Transaction {
     func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(Delivery.Refusal) -> Delivery.Account.Credentials {
         guard !token.isEmpty else { throw .unreadable("an account has an owner and a token") }
-        let found = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) -> Delivery.Account.Record? in
-            try Delivery.Account.Record.of(owner).fetch.one(connection)
+        let renewed = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
+            try Delivery.Account.Record.all.of(owner).renew(Delivery.Ledger.digest(of: token)).returning { $0 }.fetch.one(connection)
         }
-        guard let found else { throw .notFound }
-        try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
-            try Delivery.Account.Record.renewing(owner, token: Delivery.Ledger.digest(of: token)).execute(connection)
-        }
-        return .init(token: token, signing: Delivery.Account(found).signing)
+        guard let renewed else { throw .notFound }
+        return .init(token: token, signing: Delivery.Account(renewed).signing)
     }
 }

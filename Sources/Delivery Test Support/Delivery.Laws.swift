@@ -222,6 +222,17 @@ extension Delivery.Laws {
             "the allowance is new on the next day",
             await refusal { () async throws(Delivery.Refusal) in try await messages(day + 86_400, first, name: "law_m3").publish(draft: .init(destination: destination)) } == nil
         )
+
+        let racing = Delivery.Owner("law_racing")
+        _ = try await accounts(day).open(owner: racing, allowance: 1)
+        let (left, right) = (messages(day + 50, racing, name: "law_r1"), messages(day + 50, racing, name: "law_r2"))
+        async let one = refusal { () async throws(Delivery.Refusal) in try await left.publish(draft: .init(destination: destination)) }
+        async let two = refusal { () async throws(Delivery.Refusal) in try await right.publish(draft: .init(destination: destination)) }
+        let outcomes = await [one, two]
+        expect(
+            "two publishes at the same moment do not both take the last place of an allowance",
+            outcomes.contains(nil) && outcomes.contains(.exhausted)
+        )
         return violations
     }
 }

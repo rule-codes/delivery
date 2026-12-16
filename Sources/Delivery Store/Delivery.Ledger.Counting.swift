@@ -14,9 +14,10 @@ extension Delivery.Ledger {
 
 extension Delivery.Ledger.Counting: SQL.Transaction {
     func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(Delivery.Refusal) -> Cardinal {
-        let used = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) -> Swift.Int? in
-            try Delivery.Attempt.Record.used(by: owner, from: start, to: end).fetch.one(connection)
+        try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
+            try Delivery.Attempt.Record.all.made(from: start, to: end)
+                .of(Delivery.Message.Record.all.of(owner).select { $0.id })
+                .fetch.count(connection)
         }
-        return Cardinal(Swift.UInt(clamping: used ?? 0))
     }
 }

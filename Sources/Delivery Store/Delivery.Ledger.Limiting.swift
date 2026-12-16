@@ -13,13 +13,10 @@ extension Delivery.Ledger {
 
 extension Delivery.Ledger.Limiting: SQL.Transaction {
     func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(Delivery.Refusal) -> Delivery.Account.Limit {
-        let found = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) -> Delivery.Account.Record? in
-            try Delivery.Account.Record.of(owner).fetch.one(connection)
+        let changed = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
+            try Delivery.Account.Record.all.of(owner).limit(to: allowance).changed(connection)
         }
-        guard found != nil else { throw .notFound }
-        try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
-            try Delivery.Account.Record.limiting(owner, allowance: allowance).execute(connection)
-        }
+        guard changed > 0 else { throw .notFound }
         return .init(allowance: allowance)
     }
 }

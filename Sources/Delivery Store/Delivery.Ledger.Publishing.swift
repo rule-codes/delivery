@@ -16,10 +16,6 @@ extension Delivery.Ledger {
 extension Delivery.Ledger.Publishing: SQL.Transaction {
     func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(Delivery.Refusal) -> Delivery.Message {
         guard draft.limit >= 1 else { throw .unreadable("a message has at least one attempt") }
-        let taken = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) -> Delivery.Message.Record? in
-            try Delivery.Message.Record.of(id).fetch.one(connection)
-        }
-        guard taken == nil else { throw .unavailable }
         guard try !Delivery.Ledger.Exhausted(owner: owner, moment: moment).run(connection) else { throw .exhausted }
         let message = Delivery.Message(
             id: id,
@@ -32,9 +28,14 @@ extension Delivery.Ledger.Publishing: SQL.Transaction {
             accepted: moment,
             cancelled: nil
         )
-        try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
-            try Delivery.Message.Record.insertion(Delivery.Message.Record(message, of: owner)).execute(connection)
+        let kept = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
+            try Delivery.Message.Record.insert {
+                Delivery.Message.Record(message, of: owner)
+            } onConflict: {
+                $0.id
+            }.changed(connection)
         }
+        guard kept > 0 else { throw .unavailable }
         return message
     }
 }

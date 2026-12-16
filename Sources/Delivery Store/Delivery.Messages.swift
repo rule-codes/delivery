@@ -16,14 +16,14 @@ extension Delivery.Messages {
                 return try await database.write(Delivery.Ledger.Publishing(draft: input.draft, id: id, owner: owner, moment: moment))
             },
             message: { input throws(Delivery.Refusal) in
-                try await database.write(Delivery.Ledger.Showing(id: input.id, owner: owner))
+                try await database.read(Delivery.Ledger.Showing(id: input.id, owner: owner))
             },
             cancel: { input throws(Delivery.Refusal) in
                 let moment = now()
                 return try await database.write(Delivery.Ledger.Cancelling(id: input.id, owner: owner, moment: moment))
             },
             failed: { _ throws(Delivery.Refusal) in
-                try await database.write(Delivery.Ledger.Failed(owner: owner))
+                try await database.read(Delivery.Ledger.Failed(owner: owner))
             },
             resend: { input throws(Delivery.Refusal) in
                 let (moment, id) = (now(), try name())

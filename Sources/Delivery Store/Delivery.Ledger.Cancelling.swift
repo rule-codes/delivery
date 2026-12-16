@@ -14,11 +14,16 @@ extension Delivery.Ledger {
 
 extension Delivery.Ledger.Cancelling: SQL.Transaction {
     func run(_ connection: borrowing some ISO.`9075`.Connection & ~Copyable & ~Escapable) throws(Delivery.Refusal) -> Delivery.Message.Detail {
-        let detail = try Delivery.Ledger.Showing(id: id, owner: owner).run(connection)
-        guard case .waiting = detail.standing else { throw .settled }
-        try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
-            try Delivery.Message.Record.cancelling(id, at: Delivery.Ledger.seconds(moment)).execute(connection)
+        let message = Delivery.Message.Record.all.of(id).of(owner)
+        let cancelled = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
+            try message.open().cancel(at: Delivery.Ledger.seconds(moment)).returning { $0 }.fetch.one(connection)
         }
-        return try Delivery.Ledger.Showing(id: id, owner: owner).run(connection)
+        guard let cancelled else {
+            throw try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in try message.fetch.exists(connection) } ? .settled : .notFound
+        }
+        let attempts = try Delivery.Refusal.database { () throws(ISO.`9075`.Error) in
+            try Delivery.Attempt.Record.all.of(message.select { $0.id }).order { $0.number }.fetch.all(connection)
+        }
+        return Delivery.Message.Detail(message: .init(cancelled), attempts: attempts.map(Delivery.Attempt.init))
     }
 }

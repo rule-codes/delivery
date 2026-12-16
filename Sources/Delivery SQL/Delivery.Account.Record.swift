@@ -30,20 +30,24 @@ extension Delivery.Account {
     }
 }
 
-extension Delivery.Account.Record {
-    package static func of(_ owner: Delivery.Owner) -> SQL.Where<Self> {
-        Self.where { $0.owner.eq(owner.name) }
+extension SQL.Where where From == Delivery.Account.Record {
+    package func of(_ owner: Delivery.Owner) -> Self {
+        self.where { $0.owner.eq(owner.name) }
     }
 
-    package static func holding(_ token: Swift.String) -> SQL.Where<Self> {
-        Self.where { $0.token.eq(token) }
+    package func holding(_ token: Swift.String) -> Self {
+        self.where { $0.token.eq(token) }
     }
 
-    package static func limiting(_ owner: Delivery.Owner, allowance: Cardinal?) -> some SQL.Statement<()> {
-        Self.where { $0.owner.eq(owner.name) }.update { $0.allowance = #bind(allowance.map(Swift.Int.init(clamping:))) }
+    package func held() -> SQL.UpdateOf<From> {
+        update { $0.token = $0.token }
     }
 
-    package static func renewing(_ owner: Delivery.Owner, token: Swift.String) -> some SQL.Statement<()> {
-        Self.where { $0.owner.eq(owner.name) }.update { $0.token = #bind(token) }
+    package func limit(to allowance: Cardinal?) -> SQL.UpdateOf<From> {
+        update { $0.allowance = #bind(allowance.map(Swift.Int.init(clamping:))) }
+    }
+
+    package func renew(_ token: Swift.String) -> SQL.UpdateOf<From> {
+        update { $0.token = #bind(token) }
     }
 }

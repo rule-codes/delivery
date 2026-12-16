@@ -6,10 +6,10 @@ extension Delivery.Admission {
     public init(_ database: some ISO.`9075`.Database) {
         self.init(
             holder: { input throws(Delivery.Refusal) in
-                try await database.write(Delivery.Ledger.Holder(token: input.token))
+                try await database.read(Delivery.Ledger.Holder(token: input.token))
             },
             account: { input throws(Delivery.Refusal) in
-                try await database.write(Delivery.Ledger.Found(owner: input.owner))
+                try await database.read(Delivery.Ledger.Found(owner: input.owner))
             }
         )
     }

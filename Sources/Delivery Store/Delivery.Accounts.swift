@@ -24,7 +24,7 @@ extension Delivery.Accounts {
             usage: { input throws(Delivery.Refusal) in
                 let start = Delivery.Ledger.seconds(input.from)
                 let end = Delivery.Ledger.seconds(input.to)
-                return Delivery.Usage(attempts: try await database.write(Delivery.Ledger.Counting(owner: input.owner, start: start, end: end)))
+                return Delivery.Usage(attempts: try await database.read(Delivery.Ledger.Counting(owner: input.owner, start: start, end: end)))
             }
         )
     }
