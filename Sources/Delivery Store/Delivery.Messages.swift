@@ -22,8 +22,8 @@ extension Delivery.Messages {
                 let moment = now()
                 return try await database.write(Delivery.Ledger.Cancelling(id: input.id, owner: owner, moment: moment))
             },
-            failed: { _ throws(Delivery.Refusal) in
-                try await database.read(Delivery.Ledger.Failed(owner: owner))
+            failed: { input throws(Delivery.Refusal) in
+                try await database.read(Delivery.Ledger.Failed(owner: owner, limit: input.limit, skip: input.skip))
             },
             resend: { input throws(Delivery.Refusal) in
                 let (moment, id) = (now(), try name())

@@ -15,7 +15,7 @@ Time is an input: every implementation takes `now`. The name of a new message is
 
 | Contract | Kind | What it is |
 |---|---|---|
-| `Delivery.Messages` | what a client may ask | publish, read, cancel, list the failed, send a failed one again. The answerer knows the owner. |
+| `Delivery.Messages` | what a client may ask | publish, read, cancel, list the failed, send a failed one again. The failed list is paged: `failed(limit:skip:)` gives at most `limit` messages, newest failure first, after the first `skip`; a caller that asks for no limit gets none. The QStash answer does not list them. The answerer knows the owner. |
 | `Delivery.Dispatch` | what a host may ask | one pass over the messages that are due |
 | `Delivery.Queue` | what the store must do | lease due messages, keep an attempt |
 | `Delivery.Sender` | what an adapter must do | send one message once. Whoever composes it decides how a message is signed. |
@@ -59,7 +59,7 @@ Time is an input: every implementation takes `now`. The name of a new message is
 - More than 100 retries, a delay of more than a year, and a not-before moment after the year 9999 are answered with 400.
 - A destination that is not a public http or https address is answered with 400. A URL group is such a destination.
 - `get` gives a message that waits, with QStash's member names and its moments in milliseconds. A message that was delivered, failed or cancelled is 404, as QStash removes a message that is done. `cancel` gives `{"cancelled": 1}`, and 404 for a message that is done or not there.
-- Who asks is not read here. The host reads the bearer token and builds `Messages` for that owner.
+- Who asks is read by `Upstash.QStash.API.answer`: it finds the account of the bearer token and builds `Messages` for that owner. The token, a cookie and `Proxy-Authorization` are never sent on to a destination; a client that wants a credential sent gives it as `Upstash-Forward-Authorization`, which arrives as `Authorization`.
 
 No target of this package runs a loop: a host calls `pass` on its own clock, as the server leaf does.
 
@@ -69,8 +69,8 @@ No target of this package runs a loop: a host calls `pass` on its own clock, as 
 - A pass stops at the first attempt it cannot keep. The other messages it holds wait until their hold ends.
 - The sender checks the addresses a name resolves to, and the transport then resolves the name again to connect. A name whose answer changes between the two is not caught.
 - A header is checked only when it is sent. A message with a header that is no HTTP field is accepted and then fails every attempt.
-- `Upstash.QStash.Signature.headers(for:key:moment:)` gives the headers of one attempt: `Upstash-Signature`, made for that attempt over the destination as it was published and the body as it is sent, `Upstash-Message-Id` and `Upstash-Retried`. `GET /v2/keys` gives the keys the answer was built with. The keys are not kept in the store yet, and they cannot be rotated: `POST /v2/keys/rotate` is 404.
-- `Upstash.QStash.API.answer(over:messages:now:)` answers any request for the account that holds its bearer token, with that account's messages and signing keys. A request without a known token gets 401 with `{"error":"unauthorized"}`; the wording of QStash's own 401 was not compared. A publish over the allowance gets 429 without the `RateLimit-` fields QStash sends, so the SDK reports a rate limit without its numbers.
+- `Upstash.QStash.Signature.headers(for:key:moment:)` gives the headers of one attempt: `Upstash-Signature`, made for that attempt over the destination as it was published and the body as it is sent, `Upstash-Message-Id` and `Upstash-Retried`. `GET /v2/keys` gives the current and next signing key of the account that asks; the store keeps them with the account. They cannot be rotated through this answer: `POST /v2/keys/rotate` is 404.
+- `Upstash.QStash.API.answer(over:messages:now:)`, with `over` the `Delivery.Admission` that finds the account, answers any request for the account that holds its bearer token, with that account's messages and signing keys. A request without a known token gets 401 with `{"error":"unauthorized"}`; the wording of QStash's own 401 was not compared. A publish over the allowance gets 429 without the `RateLimit-` fields QStash sends, so the SDK reports a rate limit without its numbers.
 - `Upstash.QStash.Signature.signing(over:now:)` is the sender's signing: each attempt is signed with the current key of the message's owner. A message whose owner has no account is not sent.
 - There are no schedules.
 - A typed field that cannot be read, such as `Upstash-Delay: 10` without a unit, makes the request no publish, and the answer is 404 where QStash gives 400.

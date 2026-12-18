@@ -130,6 +130,23 @@ import Upstash_QStash
         #expect(keys == Upstash.QStash.Signature.Keys(current: .init(rawValue: second.signing.current), next: .init(rawValue: second.signing.next)))
     }
 
+    @Test func `the headers of a publish that carry a credential reach the destination only as an Upstash-Forward field, and never the token or a cookie`() async throws {
+        let service = try await Self.service()
+        let account = try await service.accounts.open(owner: .init("acct_1"), allowance: nil)
+        var request = try Self.publish(token: account.token)
+        request.headers.append(HTTP.Field(name: .init(unchecked: "Cookie"), value: .init(unchecked: "session=abc")))
+        request.headers.append(HTTP.Field(name: .init(unchecked: "Proxy-Authorization"), value: .init(unchecked: "Basic eDp5")))
+        request.headers.append(HTTP.Field(name: .init(unchecked: "Upstash-Forward-Authorization"), value: .init(unchecked: "Bearer theirs")))
+        #expect(await service.serve(request).status == .ok)
+        #expect(try await service.dispatch.pass(limit: 10).count == 1)
+        let sent = try #require(service.sent.requests.withLock { $0.first })
+        let field = { (name: Swift.String) in sent.headers[.init(unchecked: name)].map(\.description) }
+        #expect(field("Authorization") == ["Bearer theirs"])
+        #expect(field("Cookie").isEmpty)
+        #expect(field("Proxy-Authorization").isEmpty)
+        #expect(!sent.headers.map { $0.value.description }.contains { $0.contains(account.token) })
+    }
+
     @Test func `an account that used its allowance for the day is refused with 429`() async throws {
         let service = try await Self.service()
         let credentials = try await service.accounts.open(owner: .init("acct_1"), allowance: 1)

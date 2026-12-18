@@ -1,3 +1,4 @@
+public import Cardinal
 public import Interface
 
 extension Delivery {
@@ -7,7 +8,7 @@ extension Delivery {
             func publish(draft: Delivery.Message.Draft) async throws(Delivery.Refusal) -> Delivery.Message
             func message(id: Delivery.Message.ID) async throws(Delivery.Refusal) -> Delivery.Message.Detail
             func cancel(id: Delivery.Message.ID) async throws(Delivery.Refusal) -> Delivery.Message.Detail
-            func failed() async throws(Delivery.Refusal) -> [Delivery.Message.Detail]
+            func failed(limit: Cardinal, skip: Cardinal) async throws(Delivery.Refusal) -> [Delivery.Message.Detail]
             func resend(id: Delivery.Message.ID) async throws(Delivery.Refusal) -> Delivery.Message
         }
     }
